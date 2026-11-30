@@ -1,4 +1,4 @@
-name: dongle_screen
+name: term_screen
 build:
   cmake: .
   kconfig: Kconfig
