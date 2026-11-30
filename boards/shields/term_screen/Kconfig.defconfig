@@ -72,6 +72,14 @@ config DONGLE_SCREEN_FLIPPED
     help
       Should the screen orientation should be flipped in horizontal or vertical orientation?
 
+config TERM_SCREEN_SHOW_LOWER_LAYERS
+    bool "Show active layers below the highest in the tmux bar"
+    default n
+    help
+      In the tmux bar, layers that are active but not the highest (e.g. fn and nr
+      while sys is on) are gray by default. With this on they use the text colour.
+      The base slot stays gray unless it is the highest (SPEC §7.5).
+
 config DONGLE_SCREEN_IDLE_TIMEOUT_S
     int "Screen idle timeout in seconds (0 = never off)"
     default 600
