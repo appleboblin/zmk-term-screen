@@ -1,0 +1,2 @@
+config SHIELD_TERM_SCREEN
+    def_bool $(shields_list_contains,term_screen)
