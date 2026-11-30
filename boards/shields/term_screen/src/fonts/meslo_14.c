@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 14 px
  * Bpp: 4
- * Opts: --bpp 4 --size 14 --no-compress --format lvgl --lv-include lvgl.h --lv-font-name meslo_14 --font MesloLGSNerdFontMono-Regular.ttf --range 0x20-0x7E,0x276F,0x2588,0xB7 -o meslo_14.c
+ * Opts: --bpp 4 --size 14 --no-compress --format lvgl --lv-include lvgl.h --lv-font-name meslo_14 --font MesloLGSNerdFontMono-Regular.ttf --range 0x20-0x7E,0x276F,0x2588,0xB7,0x2026 -o meslo_14.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -650,6 +650,10 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     /* U+00B7 "·" */
     0x12, 0xa, 0xf1, 0xaf, 0x10,
 
+    /* U+2026 "…" */
+    0x2, 0x1, 0x20, 0x11, 0x7f, 0x4a, 0xf1, 0xde,
+    0x7f, 0x4a, 0xf1, 0xde,
+
     /* U+2588 "█" */
     0x1f, 0xff, 0xff, 0xff, 0xf9, 0x1f, 0xff, 0xff,
     0xff, 0xfa, 0x1f, 0xff, 0xff, 0xff, 0xfa, 0x1f,
@@ -773,8 +777,9 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
     {.bitmap_index = 3182, .adv_w = 135, .box_w = 7, .box_h = 13, .ofs_x = 1, .ofs_y = -1},
     {.bitmap_index = 3228, .adv_w = 135, .box_w = 9, .box_h = 6, .ofs_x = 0, .ofs_y = 2},
     {.bitmap_index = 3255, .adv_w = 135, .box_w = 3, .box_h = 3, .ofs_x = 3, .ofs_y = 4},
-    {.bitmap_index = 3260, .adv_w = 135, .box_w = 10, .box_h = 15, .ofs_x = -1, .ofs_y = -4},
-    {.bitmap_index = 3335, .adv_w = 135, .box_w = 6, .box_h = 12, .ofs_x = 1, .ofs_y = -2}
+    {.bitmap_index = 3260, .adv_w = 135, .box_w = 8, .box_h = 3, .ofs_x = 0, .ofs_y = 0},
+    {.bitmap_index = 3272, .adv_w = 135, .box_w = 10, .box_h = 15, .ofs_x = -1, .ofs_y = -4},
+    {.bitmap_index = 3347, .adv_w = 135, .box_w = 6, .box_h = 12, .ofs_x = 1, .ofs_y = -2}
 };
 
 /*---------------------
@@ -782,7 +787,7 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
  *--------------------*/
 
 static const uint16_t unicode_list_1[] = {
-    0x0, 0x24d1, 0x26b8
+    0x0, 0x1f6f, 0x24d1, 0x26b8
 };
 
 /*Collect the unicode lists and glyph_id offsets*/
@@ -794,7 +799,7 @@ static const lv_font_fmt_txt_cmap_t cmaps[] =
     },
     {
         .range_start = 183, .range_length = 9913, .glyph_id_start = 96,
-        .unicode_list = unicode_list_1, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
+        .unicode_list = unicode_list_1, .glyph_id_ofs_list = NULL, .list_length = 4, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
     }
 };
 

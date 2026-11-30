@@ -14,7 +14,7 @@ regular=MesloLGSNerdFontMono-Regular.ttf
 bold=MesloLGSNerdFontMono-Bold.ttf
 
 ascii=0x20-0x7E
-prompt=0x276F,0x2588,0xB7 # ❯ █ ·
+prompt=0x276F,0x2588,0xB7,0x2026 # ❯ █ · …
 bar=0x2502                # │
 lock=0xF023               # nf-fa-lock
 
