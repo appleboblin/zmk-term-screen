@@ -6,7 +6,7 @@ the `.c` files by hand; change the script and re-run it (SPEC §5).
 
 | File | Size | Glyphs |
 | --- | --- | --- |
-| `meslo_14.c` | 14 px | ASCII, `❯` U+276F, `█` U+2588, `·` U+00B7 |
+| `meslo_14.c` | 14 px | ASCII, `❯` U+276F, `█` U+2588, `·` U+00B7, `…` U+2026 |
 | `meslo_12.c` | 12 px | ASCII, `│` U+2502, lock U+F023 |
 | `meslo_40.c` | 40 px | `A–Z`, `0–9`, lock U+F023 |
 | `meslo_bold_12.c` | 12 px bold | `b e l s u`, `0–9` |
