@@ -1,0 +1,17 @@
+/* Simulator keymap: the Corne's layer names on the 2x2 mock matrix of
+   native_sim//zmk_display_testing. Layers are switched by sim_stubs.c, not keys. */
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+        graphite { display-name = "Graphite"; bindings = <&none &none &none &none>; };
+        qwerty   { display-name = "QWERTY";   bindings = <&none &none &none &none>; };
+        numrow   { display-name = "NumRow";   bindings = <&none &none &none &none>; };
+        nav      { display-name = "Nav";      bindings = <&none &none &none &none>; };
+        function { display-name = "Function"; bindings = <&none &none &none &none>; };
+        numpad   { display-name = "Numpad";   bindings = <&none &none &none &none>; };
+        sys      { display-name = "sys";      bindings = <&none &none &none &none>; };
+    };
+};

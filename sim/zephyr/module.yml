@@ -1,0 +1,5 @@
+# Desktop simulator support. Only passed to native_sim builds (zmk-config `just sim`);
+# Zephyr doesn't scan nested module.yml files, so this never reaches firmware builds.
+name: term-screen-sim
+build:
+  cmake: .
