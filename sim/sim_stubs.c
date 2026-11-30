@@ -11,6 +11,7 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
+#include <zmk/events/endpoint_changed.h>
 #include <zmk/keymap.h>
 #include <zmk/usb.h>
 
@@ -40,17 +41,19 @@ static void battery(uint8_t source, uint8_t pct) {
 struct step {
     int8_t layer;
     uint8_t left, right;
+    bool usb; /* USB selected (badge pink) or nothing selected (red) */
 };
 
 static const struct step script[] = {
-    {-1, 0, 0},   /* boot: OFFLINE */
-    {-1, 82, 43}, /* both connected: GRAPHITE */
-    {3, 82, 43},  /* NAV */
-    {4, 81, 43},  /* FUNCTION */
-    {5, 81, 42},  /* NUMPAD */
-    {2, 80, 0},   /* NUMROW, right half gone */
-    {1, 80, 91},  /* QWERTY, right back */
-    {-1, 12, 91}, /* left low */
+    {-1, 0, 0, true},    /* boot: OFFLINE */
+    {-1, 82, 43, true},  /* both connected: GRAPHITE, gph* */
+    {3, 82, 43, true},   /* NAV, nav* */
+    {4, 81, 43, true},   /* FUNCTION, fn* */
+    {5, 81, 42, true},   /* NUMPAD, pad* appears */
+    {6, 81, 42, true},   /* SYS, sys* appears */
+    {2, 80, 0, false},   /* NUMROW, right half gone, host asleep (red usb) */
+    {1, 80, 91, true},   /* QWERTY: qwt*, right back */
+    {-1, 12, 91, true},  /* left low */
 };
 
 static void tick(struct k_work *work);
@@ -70,6 +73,8 @@ static void tick(struct k_work *work) {
     }
     battery(0, st->left);
     battery(1, st->right);
+    raise_zmk_endpoint_changed((struct zmk_endpoint_changed){
+        .endpoint = {.transport = st->usb ? ZMK_TRANSPORT_USB : ZMK_TRANSPORT_NONE}});
 
     i++;
     k_work_schedule(&tick_work, K_SECONDS(2));
