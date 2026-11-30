@@ -9,13 +9,8 @@ endchoice
 
 config ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     select LV_USE_LABEL
-    select LV_USE_IMG
-    select LV_USE_CANVAS
-    select LV_USE_ANIMIMG 
+    select LV_USE_SPAN
     select LV_USE_ANIMATION
-    select LV_USE_LINE 
-    select LV_FONT_UNSCII_8
-    select ZMK_WPM
     imply ZMK_HID_INDICATORS
 
 config ZMK_DONGLE_DISPLAY_DONGLE_BATTERY
@@ -58,9 +53,6 @@ config LV_COLOR_16_SWAP
 choice LV_FONT_DEFAULT
     default LV_FONT_DEFAULT_MONTSERRAT_20
 endchoice
-
-config LV_FONT_MONTSERRAT_40
-    default y
 
 config PWM
     default y
@@ -139,36 +131,6 @@ config DONGLE_SCREEN_BRIGHTNESS_STEP
     help
       How much brightness steps (range MIN_BRIGHTNESS to MAX_BRIGHTNESS) should be applied per keystroke
 
-config DONGLE_SCREEN_WPM_ACTIVE
-    bool "WPM Widget active"
-    default y
-    help
-      If the WPM Widget should be active or not
-
-config DONGLE_SCREEN_MODIFIER_ACTIVE
-    bool "Modifier Widget active"
-    default y
-    help
-      If the Modifier Widget should be active or not
-
-config DONGLE_SCREEN_LAYER_ACTIVE
-    bool "Layer Widget active"
-    default y
-    help
-      If the Layer Widget should be active or not
-
-config DONGLE_SCREEN_OUTPUT_ACTIVE
-    bool "Output Widget active"
-    default y
-    help
-      If the Output Widget should be active or not
-
-config DONGLE_SCREEN_BATTERY_ACTIVE
-    bool "Battery Widget active"
-    default y
-    help
-      If the Battery Widget should be active or not
-
 config DONGLE_SCREEN_AMBIENT_LIGHT
     bool "Enable automatic brightness via ambient light sensor"
     default n
@@ -209,11 +171,4 @@ config DONGLE_SCREEN_BRIGHTNESS_MODIFIER
     range -99 99
     help
       The modifier to start the dongle with. Useful if you found a modifier comfortable for you. Espacially for ambient light. Otherwise no need to change.
-config DONGLE_SCREEN_SYSTEM_ICON
-    int "The icon to display when the 'LGUI'/'RGUI' is pressed. (0: macOS, 1: Linux, 2: Windows)"
-    default 0
-    range 0 2
-    help
-        The icon to display when the 'LGUI'/'RGUI' is pressed. Can be used to better match the Mod Widget to the underlying system.
-        (0: macOS, 1: Linux, 2: Windows)
 endif
