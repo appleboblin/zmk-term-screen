@@ -24,7 +24,7 @@ struct wpm_status_state
 
 static struct wpm_status_state get_state(const zmk_event_t *_eh)
 {
-    const struct zmk_wpm_state_changed *ev = as_zmk_wpm_state_changed(_eh);
+    const struct zmk_wpm_state_changed *ev = _eh ? as_zmk_wpm_state_changed(_eh) : NULL;
 
     return (struct wpm_status_state){
         .wpm = ev ? ev->state : 0};
