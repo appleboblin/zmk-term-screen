@@ -1,0 +1,23 @@
+/* Simulator stand-ins for the XIAO + Waveshare 1.69" (SPEC §3). */
+/ {
+    fake_pwm: fake_pwm {
+        compatible = "zephyr,fake-pwm";
+        #pwm-cells = <2>;
+        frequency = <1000000>;
+        status = "okay";
+    };
+
+    pwmleds {
+        compatible = "pwm-leds";
+        disp_bl: pwm_led_1 {
+            pwms = <&fake_pwm 0 1000000>;
+        };
+    };
+};
+
+/* The shield chooses &st7789 as the display; give the SDL window that label.
+   280x240 = the landscape canvas, so no rotation is needed (sim.conf). */
+st7789: &sdl_dc {
+    width = <280>;
+    height = <240>;
+};
