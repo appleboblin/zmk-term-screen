@@ -338,6 +338,12 @@ static void screen_set_on(bool on)
     }
 }
 
+bool brightness_screen_is_on(void) { return screen_on; }
+
+#else
+
+bool brightness_screen_is_on(void) { return true; }
+
 #endif
 
 // --- Idle thread ---
