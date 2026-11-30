@@ -2,6 +2,7 @@
 
 #include <zmk/events/battery_state_changed.h>
 
+#include "brightness.h"
 #include "halves.h"
 
 /* One byte per slot; atomic so listeners on different threads can't tear it. */
@@ -9,14 +10,29 @@ static atomic_t levels[TS_HALVES];
 
 void ts_halves_apply(const zmk_event_t *eh) {
     const struct zmk_peripheral_battery_state_changed *ev;
+    atomic_val_t old;
 
     if (eh == NULL) {
         return;
     }
     ev = as_zmk_peripheral_battery_state_changed(eh);
-    if (ev != NULL && ev->source < TS_HALVES) {
-        atomic_set(&levels[ev->source], ev->state_of_charge);
+    if (ev == NULL || ev->source >= TS_HALVES) {
+        return;
     }
+    old = atomic_set(&levels[ev->source], ev->state_of_charge);
+
+    /*
+     * A half came back: wake the screen, as YADS's battery widget did (PLAN
+     * 3.4). atomic_set returns the old level, so only the first caller to
+     * apply this event sees the 0 -> >0 change.
+     */
+#if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
+    if (old == 0 && ev->state_of_charge > 0) {
+        brightness_wake_screen_on_reconnect();
+    }
+#else
+    ARG_UNUSED(old);
+#endif
 }
 
 uint8_t ts_halves_level(uint8_t source) {
