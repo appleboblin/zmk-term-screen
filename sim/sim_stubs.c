@@ -12,6 +12,9 @@
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/events/endpoint_changed.h>
+#include <zmk/events/keycode_state_changed.h>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/modifiers.h>
 #include <zmk/keymap.h>
 #include <zmk/usb.h>
 
@@ -41,20 +44,36 @@ static void battery(uint8_t source, uint8_t pct) {
 struct step {
     int8_t layer;
     uint8_t left, right;
-    bool usb; /* USB selected (badge pink) or nothing selected (red) */
+    bool usb;    /* USB selected (badge pink) or nothing selected (red) */
+    uint8_t mods; /* MOD_* held during this step (pressed through ZMK's HID) */
 };
 
 static const struct step script[] = {
-    {-1, 0, 0, true},    /* boot: OFFLINE */
-    {-1, 82, 43, true},  /* both connected: GRAPHITE, gph* */
-    {3, 82, 43, true},   /* NAV, nav* */
-    {4, 81, 43, true},   /* FUNCTION, fn* */
-    {5, 81, 42, true},   /* NUMPAD, pad* appears */
-    {6, 81, 42, true},   /* SYS, sys* appears */
-    {2, 80, 0, false},   /* NUMROW, right half gone, host asleep (red usb) */
-    {1, 80, 91, true},   /* QWERTY: qwt*, right back */
-    {-1, 12, 91, true},  /* left low */
+    {-1, 0, 0, true, 0},                   /* boot: OFFLINE */
+    {-1, 82, 43, true, MOD_LSFT},          /* GRAPHITE, gph*, SFT */
+    {3, 82, 43, true, MOD_LCTL},           /* NAV, nav*, CTL */
+    {4, 81, 43, true, 0},                  /* FUNCTION, fn* */
+    {5, 81, 42, true, MOD_RSFT | MOD_LGUI}, /* NUMPAD, pad*, SFT GUI (right shift) */
+    {6, 81, 42, true, MOD_RALT},           /* SYS, sys*, ALT (right alt) */
+    {2, 80, 0, false, 0},                  /* NUMROW, right half gone, host asleep */
+    {1, 80, 91, true, MOD_LCTL | MOD_LALT | MOD_LSFT | MOD_LGUI}, /* QWERTY, all mods */
+    {-1, 12, 91, true, 0},                 /* left low */
 };
+
+/* Press/release modifier keys so the HID report changes like on the dongle. */
+static void set_mods(uint8_t want) {
+    static uint8_t held;
+    static const uint32_t keys[8] = {LCTRL, LSHFT, LALT, LGUI, RCTRL, RSHFT, RALT, RGUI};
+
+    for (int bit = 0; bit < 8; bit++) {
+        bool on = want & BIT(bit), was = held & BIT(bit);
+
+        if (on != was) {
+            raise_zmk_keycode_state_changed_from_encoded(keys[bit], on, k_uptime_get());
+        }
+    }
+    held = want;
+}
 
 static void tick(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(tick_work, tick);
@@ -75,6 +94,7 @@ static void tick(struct k_work *work) {
     battery(1, st->right);
     raise_zmk_endpoint_changed((struct zmk_endpoint_changed){
         .endpoint = {.transport = st->usb ? ZMK_TRANSPORT_USB : ZMK_TRANSPORT_NONE}});
+    set_mods(st->mods);
 
     i++;
     k_work_schedule(&tick_work, K_SECONDS(2));
