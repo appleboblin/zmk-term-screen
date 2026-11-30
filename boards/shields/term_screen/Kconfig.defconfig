@@ -72,6 +72,26 @@ config DONGLE_SCREEN_FLIPPED
     help
       Should the screen orientation should be flipped in horizontal or vertical orientation?
 
+config TERM_SCREEN_PROMPT_USER
+    string "Prompt user name"
+    default ""
+    help
+      Shown before the host as `user@host` (SPEC §7.1). Empty = no user.
+      User + host longer than 16 characters is cut off with … and the build warns.
+
+config TERM_SCREEN_PROMPT_SHOW_HOST
+    bool "Show the host in the prompt"
+    default y
+    help
+      Show a host name in the prompt (SPEC §7.1, D13).
+
+config TERM_SCREEN_PROMPT_HOST
+    string "Prompt host name"
+    default ""
+    help
+      Host shown in the prompt, used as written. Empty = ZMK_KEYBOARD_NAME,
+      lowercased with spaces turned into '-' ("Corne" -> corne).
+
 config TERM_SCREEN_SHOW_LOWER_LAYERS
     bool "Show active layers below the highest in the tmux bar"
     default n
