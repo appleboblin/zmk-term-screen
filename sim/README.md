@@ -17,7 +17,7 @@ just sim --stop_at=30         # extra arguments go to the simulator
 | `sim.overlay` | SDL window labelled `st7789`, fake PWM for the backlight |
 | `sim.conf` | no rotation, panel byte order (big-endian RGB565), 3× zoom, no split |
 | `config/term_screen.keymap` | Corne layer names on the 2×2 mock matrix |
-| `sim_stubs.c` | ZMK BLE/USB/battery stand-ins; fake data on a 2 s loop (layers, batteries) |
+| `sim_stubs.c` | ZMK BLE/USB/battery stand-ins; a scripted 2 s loop of layers and battery levels (0 = half disconnected) |
 | `zephyr/module.yml`, `CMakeLists.txt` | separate module, passed only to simulator builds |
 
 What it can't show: real panel colours and corner radius, backlight

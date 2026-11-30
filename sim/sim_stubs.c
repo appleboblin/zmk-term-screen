@@ -32,34 +32,53 @@ static void battery(uint8_t source, uint8_t pct) {
         (struct zmk_peripheral_battery_state_changed){.source = source, .state_of_charge = pct});
 }
 
-/* Layer numbers as in zmk-config corne.keymap (and sim/config keymap). */
-static const int8_t layer_loop[] = {-1, 3, 4, 5, 2, 1};
+/*
+ * Fake data script, one step every 2 s, looping. Layer numbers as in
+ * zmk-config corne.keymap (and sim/config keymap); -1 = base only.
+ * Battery 0 = that half disconnected (what ZMK sends on disconnect).
+ */
+struct step {
+    int8_t layer;
+    uint8_t left, right;
+};
+
+static const struct step script[] = {
+    {-1, 0, 0},   /* boot: OFFLINE */
+    {-1, 82, 43}, /* both connected: GRAPHITE */
+    {3, 82, 43},  /* NAV */
+    {4, 81, 43},  /* FUNCTION */
+    {5, 81, 42},  /* NUMPAD */
+    {2, 80, 0},   /* NUMROW, right half gone */
+    {1, 80, 91},  /* QWERTY, right back */
+    {-1, 12, 91}, /* left low */
+};
 
 static void tick(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(tick_work, tick);
 
 static void tick(struct k_work *work) {
-    static uint8_t step;
+    static uint8_t i;
     static int8_t active = -1;
+    const struct step *st = &script[i % ARRAY_SIZE(script)];
 
     if (active >= 0) {
         zmk_keymap_layer_deactivate(active, false);
     }
-    active = layer_loop[step % ARRAY_SIZE(layer_loop)];
+    active = st->layer;
     if (active >= 0) {
         zmk_keymap_layer_activate(active, false);
     }
+    battery(0, st->left);
+    battery(1, st->right);
 
-    battery(0, 82);
-    battery(1, (uint8_t)((43 + 9 * step) % 100));
-    step++;
+    i++;
     k_work_schedule(&tick_work, K_SECONDS(2));
 }
 
 static int sim_init(void) {
     raise_zmk_usb_conn_state_changed(
         (struct zmk_usb_conn_state_changed){.conn_state = ZMK_USB_CONN_HID});
-    k_work_schedule(&tick_work, K_MSEC(500));
+    k_work_schedule(&tick_work, K_NO_WAIT);
     return 0;
 }
 
