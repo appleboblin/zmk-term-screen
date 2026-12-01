@@ -121,12 +121,14 @@ term_screen_config: term_screen_config {
 #include <behaviors/dscr.dtsi>
 
 // in a layer:
-&dscr DSCR_TOG   // screen off / on; a screen turned off this way stays off while you type
+&dscr DSCR_TOG   // screen off / on
 &dscr DSCR_DN    // brightness down one step
 &dscr DSCR_UP    // brightness up one step
 ```
 
 They run on the dongle wherever the key is, and nothing reaches the computer. On any image without the screen they do nothing.
+
+A screen turned off with `DSCR_TOG`, or dimmed below the minimum with `DSCR_DN`, stays off until you press `DSCR_TOG` again or change the brightness (which turns it on at the new level), or reset the dongle. Typing, the idle timeout and a half reconnecting don't turn it back on. The brightness you set stays until a reset; after the idle timeout the screen comes back at that level when you type.
 
 ## Options (`.conf`)
 
