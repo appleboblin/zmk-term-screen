@@ -12,13 +12,17 @@
  * active layer is pink with `*`; everything is gray while OFFLINE. A slot
  * with layer 0 (the base layer, always on) is never shown as "lower".
  * Without a bar node, each layer gets a slot labelled with the first three
- * letters of its name, lowercased. Latched layers (`latch`, PLAN 4.2) come
- * later.
+ * letters of its name, lowercased.
+ *
+ * Latched (SPEC §8.1, PLAN 4.2): a slot marked `latch` whose layer is on
+ * while no key is held (sticky, num-word or toggled) is peach with a lock
+ * and no `*`. ts_bar_latched() tells the layer box the same.
  */
 #include <zephyr/kernel.h>
 
 #include <ctype.h>
 #include <stdio.h>
+#include <string.h>
 
 #include <zmk/display.h>
 #include <zmk/endpoints.h>
@@ -26,6 +30,7 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/layer_state_changed.h>
+#include <zmk/events/position_state_changed.h>
 #include <zmk/keymap.h>
 #if IS_ENABLED(CONFIG_ZMK_BLE)
 #include <zmk/events/ble_active_profile_changed.h>
@@ -47,7 +52,7 @@ struct slot {
 };
 
 #define LABEL_MAX 6
-#define SLOT_TEXT (1 + LABEL_MAX + 1 + 1) /* " label*" + NUL */
+#define SLOT_TEXT (1 + LABEL_MAX + 1 + sizeof(TS_GLYPH_LOCK)) /* " label" + " lock" or "*", NUL */
 
 #define TS_CONFIG DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_term_screen)
 #define BAR_NODE DT_CHILD(TS_CONFIG, bar)
@@ -124,12 +129,26 @@ struct tmux_bar_state {
     uint8_t color[SLOT_COUNT]; /* enum slot_color */
 };
 
-enum slot_color { SLOT_GRAY, SLOT_LOWER, SLOT_HIGHEST };
+enum slot_color { SLOT_GRAY, SLOT_LOWER, SLOT_HIGHEST, SLOT_LATCHED };
 
 static lv_obj_t *badge_bg, *badge_text, *layer_text;
 
 static bool layer_active(uint8_t index) {
     return zmk_keymap_layer_active(zmk_keymap_layer_index_to_id(index));
+}
+
+bool ts_bar_latched(uint8_t layer) {
+    if (!layer_active(layer) || ts_halves_key_held()) {
+        return false;
+    }
+    for (size_t i = 0; i < SLOT_COUNT; i++) {
+        for (int j = 0; slots[i].latch && j < slots[i].len; j++) {
+            if (slots[i].layers[j] == layer) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 static void badge_state(struct tmux_bar_state *state, const zmk_event_t *eh) {
@@ -166,24 +185,28 @@ static void layer_state(struct tmux_bar_state *state) {
     for (size_t i = 0; i < SLOT_COUNT; i++) {
         const struct slot *s = &slots[i];
         const char *label = s->labels[s->len - 1];
-        bool active = false, top = false, base = false;
+        bool active = false, top = false, base = false, latched = false;
 
         for (int j = s->len - 1; j >= 0; j--) {
             if (layer_active(s->layers[j])) {
                 active = true;
                 label = s->labels[j]; /* ends on the first active one */
+                latched = s->latch && ts_bar_latched(s->layers[j]);
             }
             top |= s->layers[j] == highest;
             base |= s->layers[j] == 0;
         }
         top &= !offline;
+        latched &= !offline;
         if (s->only_while_active && !active) {
             state->text[i][0] = '\0';
             continue;
         }
-        snprintf(state->text[i], SLOT_TEXT, "%s%s%s", first ? "" : " ", label, top ? "*" : "");
+        snprintf(state->text[i], SLOT_TEXT, "%s%s%s", first ? "" : " ", label,
+                 latched ? " " TS_GLYPH_LOCK : top ? "*" : "");
         first = false;
-        state->color[i] = top                                   ? SLOT_HIGHEST
+        state->color[i] = latched                               ? SLOT_LATCHED
+                          : top                                 ? SLOT_HIGHEST
                           : (!offline && active && lower && !base) ? SLOT_LOWER
                                                                    : SLOT_GRAY;
     }
@@ -203,7 +226,16 @@ static void update_cb(struct tmux_bar_state state) {
         [SLOT_GRAY] = TS_OVERLAY0,
         [SLOT_LOWER] = TS_TEXT,
         [SLOT_HIGHEST] = TS_PINK,
+        [SLOT_LATCHED] = TS_PEACH,
     };
+    static struct tmux_bar_state shown;
+    static bool drawn;
+
+    if (drawn && memcmp(&state, &shown, sizeof(state)) == 0) {
+        return; /* most key presses change nothing here */
+    }
+    shown = state;
+    drawn = true;
 
     lv_obj_set_style_bg_color(badge_bg, state.badge_ok ? TS_PINK : TS_RED, LV_PART_MAIN);
     lv_span_set_text(lv_spangroup_get_child(badge_text, 0), state.badge);
@@ -222,6 +254,7 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_tmux_bar, struct tmux_bar_state, update_cb, g
 ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_endpoint_changed);
 ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_layer_state_changed);
 ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_peripheral_battery_state_changed);
+ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_position_state_changed);
 #if IS_ENABLED(CONFIG_ZMK_BLE)
 ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_ble_active_profile_changed);
 #endif

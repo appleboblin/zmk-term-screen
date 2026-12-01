@@ -8,6 +8,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/display.h>
 #include <zephyr/sys/crc.h>
+#include <zephyr/sys/mem_stats.h>
+#include <lvgl_mem.h>
 #include <zephyr/fff.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
@@ -51,6 +53,7 @@ struct step {
     uint8_t mods; /* MOD_* held during this step (pressed through ZMK's HID) */
     int8_t press_slot; /* split slot that presses press_pos this step, -1 = none */
     uint8_t press_pos; /* sim.overlay: 0, 1 on the left half, 2, 3 on the right */
+    bool hold;         /* keep press_pos held until the next step */
 };
 
 static const struct step script[] = {
@@ -58,27 +61,40 @@ static const struct step script[] = {
     {-1, 82, 43, true, MOD_LSFT, -1, 0},          /* GRAPHITE, gph*, SFT */
     {3, 82, 43, true, MOD_LCTL, -1, 0},           /* NAV, nav*, CTL */
     {4, 81, 43, true, 0, 1, 0},                   /* FUNCTION; slot 1 presses a left key: panels swap, 43 left */
-    {5, 81, 42, true, MOD_RSFT | MOD_LGUI, 0, 3}, /* NUMPAD; slot 0 presses a right key: stays swapped */
+    {5, 81, 42, true, MOD_RSFT | MOD_LGUI, 0, 3, true}, /* NUMPAD held (pad*, pink); slot 0 holds a right key: stays swapped */
     {6, 81, 42, true, MOD_RALT, 0, 1},            /* SYS; slot 0 presses a left key: back, 81 left */
     {2, 80, 0, false, 0, 1, 2},                   /* NUMROW, slot 1 gone (right panel red), host asleep */
     {1, 80, 91, true, MOD_LCTL | MOD_LALT | MOD_LSFT | MOD_LGUI, -1, 0}, /* QWERTY, all mods */
     {-1, 12, 91, true, 0, -1, 0},                 /* left low */
+    {5, 12, 91, true, 0, -1, 0},                  /* NUMPAD with no key held: latched (peach + lock) */
 };
 
 /* From the shield's halves.c, to log what the battery panels show. */
 uint8_t ts_halves_left_slot(void);
 uint8_t ts_halves_level(uint8_t source);
 
-static void press(int8_t slot, uint8_t position) {
-    int64_t now = k_uptime_get();
+static void key(int8_t slot, uint8_t position, bool pressed) {
+    raise_zmk_position_state_changed((struct zmk_position_state_changed){
+        .source = slot, .position = position, .state = pressed, .timestamp = k_uptime_get()});
+}
 
-    if (slot < 0) {
+/* Press (and release, unless the step holds it) this step's key. */
+static void press(const struct step *st) {
+    static const struct step *holding;
+
+    if (holding != NULL) {
+        key(holding->press_slot, holding->press_pos, false);
+        holding = NULL;
+    }
+    if (st->press_slot < 0) {
         return;
     }
-    raise_zmk_position_state_changed((struct zmk_position_state_changed){
-        .source = slot, .position = position, .state = true, .timestamp = now});
-    raise_zmk_position_state_changed((struct zmk_position_state_changed){
-        .source = slot, .position = position, .state = false, .timestamp = now});
+    key(st->press_slot, st->press_pos, true);
+    if (st->hold) {
+        holding = st;
+    } else {
+        key(st->press_slot, st->press_pos, false);
+    }
 }
 
 /* Press/release modifier keys so the HID report changes like on the dongle. */
@@ -124,8 +140,14 @@ static void tick(struct k_work *work) {
 
     if (i > 0) {
         /* The screen now shows the previous step. */
+        struct sys_memory_stats heap;
+
+        lvgl_heap_stats(&heap);
         printk("sim: screen after step %u: %08x\n", (unsigned)((i - 1) % ARRAY_SIZE(script)),
                screen_crc());
+        /* LVGL's heap is CONFIG_LV_Z_MEM_POOL_SIZE on the XIAO too: watch the peak. */
+        printk("sim: lvgl heap %u B used, peak %u B, of %u B\n", (unsigned)heap.allocated_bytes,
+               (unsigned)heap.max_allocated_bytes, CONFIG_LV_Z_MEM_POOL_SIZE);
     }
     if (active >= 0) {
         zmk_keymap_layer_deactivate(active, false);
@@ -139,7 +161,7 @@ static void tick(struct k_work *work) {
     raise_zmk_endpoint_changed((struct zmk_endpoint_changed){
         .endpoint = {.transport = st->usb ? ZMK_TRANSPORT_USB : ZMK_TRANSPORT_NONE}});
     set_mods(st->mods);
-    press(st->press_slot, st->press_pos);
+    press(st);
     printk("sim: step %u, left panel slot %u (%u%%), right panel %u%%\n",
            (unsigned)(i % ARRAY_SIZE(script)), ts_halves_left_slot(),
            ts_halves_level(ts_halves_left_slot()), ts_halves_level(1 - ts_halves_left_slot()));

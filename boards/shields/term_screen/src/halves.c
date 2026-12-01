@@ -2,6 +2,7 @@
 
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/position_state_changed.h>
+#include <zmk/matrix.h>
 #include <zmk/physical_layouts.h>
 
 #include "brightness.h"
@@ -10,6 +11,40 @@
 /* One byte per slot; atomic so listeners on different threads can't tear it. */
 static atomic_t levels[TS_HALVES];
 static atomic_t left_slot;
+
+/* Held key positions per source: the halves' slots, then the dongle's own keys. */
+#define HELD_SOURCES (TS_HALVES + 1)
+static atomic_t held[HELD_SOURCES][ATOMIC_BITMAP_SIZE(ZMK_KEYMAP_LEN)];
+
+static void apply_held(const struct zmk_position_state_changed *ev) {
+    int src = ev->source < TS_HALVES ? ev->source : TS_HALVES;
+
+    if (ev->position >= ZMK_KEYMAP_LEN) {
+        return;
+    }
+    if (ev->state) {
+        atomic_set_bit(held[src], ev->position);
+    } else {
+        atomic_clear_bit(held[src], ev->position);
+    }
+}
+
+static void clear_held(uint8_t source) {
+    for (size_t i = 0; i < ARRAY_SIZE(held[source]); i++) {
+        atomic_set(&held[source][i], 0);
+    }
+}
+
+bool ts_halves_key_held(void) {
+    for (int src = 0; src < HELD_SOURCES; src++) {
+        for (size_t i = 0; i < ARRAY_SIZE(held[src]); i++) {
+            if (atomic_get(&held[src][i]) != 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 #define TS_CONFIG DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_term_screen)
 
@@ -72,6 +107,7 @@ void ts_halves_apply(const zmk_event_t *eh) {
     }
     pos = as_zmk_position_state_changed(eh);
     if (pos != NULL) {
+        apply_held(pos);
         apply_position(pos);
         return;
     }
@@ -80,6 +116,9 @@ void ts_halves_apply(const zmk_event_t *eh) {
         return;
     }
     old = atomic_set(&levels[ev->source], ev->state_of_charge);
+    if (ev->state_of_charge == 0) {
+        clear_held(ev->source); /* disconnected: its releases won't arrive */
+    }
 
     /*
      * A half came back: wake the screen, as YADS's battery widget did (PLAN
