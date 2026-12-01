@@ -6,6 +6,8 @@
  * widgets have something to show. Never built for hardware.
  */
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/display.h>
+#include <zephyr/sys/crc.h>
 #include <zephyr/fff.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
@@ -97,11 +99,34 @@ static void set_mods(uint8_t want) {
 static void tick(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(tick_work, tick);
 
+/*
+ * Checksum of what the screen shows, logged once per step. The simulator's
+ * clock is simulated, so the same firmware gives the same checksums every
+ * run: compare runs before and after a change that shouldn't change the
+ * picture.
+ */
+static uint32_t screen_crc(void) {
+    static uint8_t buf[280 * 240 * 2];
+    const struct device *dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
+    struct display_buffer_descriptor desc = {
+        .buf_size = sizeof(buf), .width = 280, .height = 240, .pitch = 280};
+
+    if (display_read(dev, 0, 0, &desc, buf) != 0) {
+        return 0;
+    }
+    return crc32_ieee(buf, sizeof(buf));
+}
+
 static void tick(struct k_work *work) {
     static uint8_t i;
     static int8_t active = -1;
     const struct step *st = &script[i % ARRAY_SIZE(script)];
 
+    if (i > 0) {
+        /* The screen now shows the previous step. */
+        printk("sim: screen after step %u: %08x\n", (unsigned)((i - 1) % ARRAY_SIZE(script)),
+               screen_crc());
+    }
     if (active >= 0) {
         zmk_keymap_layer_deactivate(active, false);
     }

@@ -3,6 +3,15 @@
 #include <dt-bindings/zmk/keys.h>
 #include <behaviors.dtsi>
 
+/* Layer indexes, as in zmk-config corne.keymap. */
+#define GRAPHITE 0
+#define QWERT 1
+#define NUMROW 2
+#define NAV 3
+#define FN 4
+#define NUMPAD 5
+#define SYS 6
+
 / {
     keymap {
         compatible = "zmk,keymap";
@@ -13,5 +22,20 @@
         function { display-name = "Function"; bindings = <&none &none &none &none>; };
         numpad   { display-name = "Numpad";   bindings = <&none &none &none &none>; };
         sys      { display-name = "sys";      bindings = <&none &none &none &none>; };
+    };
+};
+
+/* The Corne's bar, as in zmk-config corne.keymap (PLAN 8.1). */
+/ {
+    term_screen_config: term_screen_config {
+        compatible = "zmk,term-screen";
+        bar {
+            base   { layers = <QWERT GRAPHITE>; labels = "qwt", "gph"; };
+            numrow { layers = <NUMROW>; labels = "nr"; };
+            nav    { layers = <NAV>;    labels = "nav"; };
+            fn     { layers = <FN>;     labels = "fn"; };
+            numpad { layers = <NUMPAD>; labels = "pad"; only-while-active; latch; };
+            sys    { layers = <SYS>;    labels = "sys"; only-while-active; };
+        };
     };
 };
