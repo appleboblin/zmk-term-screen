@@ -1,0 +1,19 @@
+# Desktop simulator options (sim/README.md). Only in native_sim builds.
+
+config TERM_SCREEN_SIM_PERIPHERALS
+	int "Peripherals the simulated dongle expects"
+	range 1 2
+	default 2
+	help
+	  2 draws the split keyboard's screen (left and right batteries); 1 the
+	  screen for a keyboard that isn't split (one battery, PLAN 8.3). The
+	  simulator has no split, so this stands in for
+	  CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS. zmk-config: SIM_PERIPHERALS=1 just sim.
+
+config TERM_SCREEN_SIM_DUMP_STEP
+	int "Dump the screen after this script step"
+	default -1
+	help
+	  Print the screen after this step (0 = first, -1 = never) as hex lines
+	  in the log, for sim/frame_to_png.py. Only the first pass through the
+	  script. zmk-config: SIM_DUMP_STEP=9 just sim.

@@ -18,11 +18,15 @@ _Screenshots from the desktop simulator (`sim/`), at 2×._
 | --- | --- |
 | Prompt | `host ~ ❯ status`. The host is the keyboard's name (or your own); a user name can go in front. `❯` is green while both halves are connected, red otherwise. In caps word the line turns uppercase and peach. After a brightness change it reads `brightness NN%` for 1.5 s |
 | Layer | The highest active layer's name. Peach with a lock when a latching layer (e.g. a sticky or toggled numpad) is on with no key held. `OFFLINE` in red while neither half is connected |
-| Left / right | Each half's battery as `[#####-----] NN%`, green, yellow or red; red `--%` while that half is disconnected |
+| Left / right | Each half's battery as `[#####-----] NN%`, green, yellow or red; red `--%` while that half is disconnected. A keyboard that isn't split gets one wide `battery` panel instead (below) |
 | Mods | `sft ctl alt gui`, uppercase and pink while held |
 | Bar | The output in use (`usb` or `bleN`), red while nothing is connected to the computer; then the layers, the active one pink with `*` |
 
 The screen learns which half is the left one from the first key press, so it doesn't matter which half paired first.
+
+**Keyboards that aren't split:** when the dongle expects one peripheral (`CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS=1`, e.g. zmk-dual-mode's `dual_mode_dongle` set up for a non-split keyboard), the two battery panels become one full-width `battery` panel with a 20-cell bar and the percentage on one line. `❯` is green while the keyboard is connected; `OFFLINE` shows while it isn't. Checked in the simulator only (`SIM_PERIPHERALS=1`):
+
+![One battery](docs/screens/one-battery.png)
 
 ## Hardware
 

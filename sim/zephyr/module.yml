@@ -3,3 +3,4 @@
 name: term-screen-sim
 build:
   cmake: .
+  kconfig: Kconfig
