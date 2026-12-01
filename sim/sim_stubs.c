@@ -139,16 +139,34 @@ static K_WORK_DELAYABLE_DEFINE(peek_work, peek);
  * run: compare runs before and after a change that shouldn't change the
  * picture.
  */
+static uint8_t screen_buf[280 * 240 * 2];
+
 static uint32_t screen_crc(void) {
-    static uint8_t buf[280 * 240 * 2];
     const struct device *dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
     struct display_buffer_descriptor desc = {
-        .buf_size = sizeof(buf), .width = 280, .height = 240, .pitch = 280};
+        .buf_size = sizeof(screen_buf), .width = 280, .height = 240, .pitch = 280};
 
-    if (display_read(dev, 0, 0, &desc, buf) != 0) {
+    if (display_read(dev, 0, 0, &desc, screen_buf) != 0) {
         return 0;
     }
-    return crc32_ieee(buf, sizeof(buf));
+    return crc32_ieee(screen_buf, sizeof(screen_buf));
+}
+
+/*
+ * Frame dump (CONFIG_TERM_SCREEN_SIM_DUMP_STEP): the screen after that step
+ * as hex lines `sim: frame <offset> <hex>`, 40 bytes each (printk cuts long
+ * lines). sim/frame_to_png.py turns the log into a PNG; README screenshots
+ * come from it. Call right after screen_crc(), which fills screen_buf.
+ */
+static void dump_frame(void) {
+    for (size_t off = 0; off < sizeof(screen_buf); off += 40) {
+        char hex[81];
+
+        for (int j = 0; j < 40; j++) {
+            snprintk(&hex[j * 2], 3, "%02x", screen_buf[off + j]);
+        }
+        printk("sim: frame %u %s\n", (unsigned)off, hex);
+    }
 }
 
 static void tick(struct k_work *work) {
@@ -163,6 +181,9 @@ static void tick(struct k_work *work) {
         lvgl_heap_stats(&heap);
         printk("sim: screen after step %u: %08x\n", (unsigned)((i - 1) % ARRAY_SIZE(script)),
                screen_crc());
+        if (i - 1 == CONFIG_TERM_SCREEN_SIM_DUMP_STEP) {
+            dump_frame();
+        }
         /* LVGL's heap is CONFIG_LV_Z_MEM_POOL_SIZE on the XIAO too: watch the peak. */
         printk("sim: lvgl heap %u B used, peak %u B, of %u B\n", (unsigned)heap.allocated_bytes,
                (unsigned)heap.max_allocated_bytes, CONFIG_LV_Z_MEM_POOL_SIZE);

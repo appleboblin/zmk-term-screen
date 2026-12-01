@@ -30,8 +30,10 @@
 
 #ifdef CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS
 #define TS_HALVES CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS
+#elif defined(CONFIG_TERM_SCREEN_SIM_PERIPHERALS)
+#define TS_HALVES CONFIG_TERM_SCREEN_SIM_PERIPHERALS /* simulator: halves faked by sim_stubs.c */
 #else
-#define TS_HALVES 2 /* simulator: no split, halves faked by sim_stubs.c */
+#define TS_HALVES 2
 #endif
 
 /* Update from a ZMK event if it concerns the halves (battery level, or a key
