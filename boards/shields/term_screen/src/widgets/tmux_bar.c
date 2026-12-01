@@ -11,8 +11,12 @@
  * while inactive if only-while-active is set. The slot holding the highest
  * active layer is pink with `*`; everything is gray while OFFLINE. A slot
  * with layer 0 (the base layer, always on) is never shown as "lower".
- * Without a bar node, each layer gets a slot labelled with the first three
- * letters of its name, lowercased.
+ * Without a bar node (PLAN 8.2, owner Nov 30), each layer gets a slot
+ * labelled with the shortest start of its name, lowercased, that tells it
+ * apart from the other layers' names (3 to 6 letters: NumRow and Numpad
+ * become `numr` and `nump`; names alike for 6 letters get their layer
+ * number). Layers are shown in keymap order while they
+ * fit in the bar; the rest appear only while active.
  *
  * Latched (SPEC §8.1, PLAN 4.2): a slot marked `latch` whose layer is on
  * while no key is held (sticky, num-word or toggled) is peach with a lock
@@ -92,29 +96,73 @@ static void slots_init(void) {}
 #else /* no bar node: one slot per layer */
 
 #define SLOT_COUNT ZMK_KEYMAP_LAYERS_LEN
+#define LABEL_MIN 3
+#define BAR_CHARS 30 /* 216 px of bar at 7 px per character (SPEC §6 W6) */
 
 static uint8_t auto_layers[SLOT_COUNT];
-static char auto_text[SLOT_COUNT][4];
+static char auto_text[SLOT_COUNT][LABEL_MAX + 1];
 static const char *auto_labels[SLOT_COUNT];
 static struct slot slots[SLOT_COUNT];
 
-/* Label: the first three letters of the layer's name, lowercased. */
-static void slots_init(void) {
-    for (int i = 0; i < SLOT_COUNT; i++) {
-        const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(i));
-        int n = 0;
+/* The layer's name lowercased, or its number when it has none. */
+static void layer_word(int layer, char *dst, size_t size) {
+    const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(layer));
+    size_t n = 0;
 
-        if (name == NULL || name[0] == '\0') {
-            snprintf(auto_text[i], sizeof(auto_text[i]), "%d", i);
-        } else {
-            for (; n < 3 && name[n] != '\0'; n++) {
-                auto_text[i][n] = (char)tolower((unsigned char)name[n]);
+    if (name == NULL || name[0] == '\0') {
+        snprintf(dst, size, "%d", layer);
+        return;
+    }
+    for (; n < size - 1 && name[n] != '\0'; n++) {
+        dst[n] = (char)tolower((unsigned char)name[n]);
+    }
+    dst[n] = '\0';
+}
+
+/* Do two words start the same way over their first n letters? (A shorter
+   word counts as its whole self: "nav" and "navi" differ at 4.) */
+static bool same_start(const char *a, const char *b, size_t n) { return strncmp(a, b, n) == 0; }
+
+static void slots_init(void) {
+    char words[SLOT_COUNT][LABEL_MAX + 1];
+    int used = 0;
+
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        layer_word(i, words[i], sizeof(words[i]));
+    }
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        size_t n = LABEL_MIN;
+        int width;
+
+        bool unique = false;
+
+        /* Shortest start that no other layer's name shares. */
+        for (; n <= LABEL_MAX && !unique; n++) {
+            unique = true;
+            for (int j = 0; j < SLOT_COUNT && unique; j++) {
+                unique = j == i || !same_start(words[i], words[j], n);
             }
-            auto_text[i][n] = '\0';
         }
+        n--;
+        if (unique) {
+            strncpy(auto_text[i], words[i], n);
+            auto_text[i][MIN(n, strlen(words[i]))] = '\0';
+        } else {
+            /* Same first 6 letters as another layer ("Gaming", "Gaming2"): use its number. */
+            snprintf(auto_text[i], sizeof(auto_text[i]), "%d", i);
+        }
+
         auto_layers[i] = i;
         auto_labels[i] = auto_text[i];
         slots[i] = (struct slot){.layers = &auto_layers[i], .labels = &auto_labels[i], .len = 1};
+
+        /* Shown all the time while it fits, with room for the `*`. */
+        width = (used > 0 ? 1 : 0) + (int)strlen(auto_text[i]);
+        if (i == 0 || used + width + 1 <= BAR_CHARS) {
+            used += width;
+        } else {
+            slots[i].only_while_active = true;
+        }
     }
 }
 
