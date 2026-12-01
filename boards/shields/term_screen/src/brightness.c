@@ -51,7 +51,16 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 static const struct device *pwm_leds_dev = DEVICE_DT_GET_ONE(pwm_leds);
 #define DISP_BL DT_NODE_CHILD_IDX(DT_NODELABEL(disp_bl))
 
-static int64_t last_activity = 0;
+/*
+ * Time of the last key or layer event, from k_uptime_get_32(). Written by the
+ * key listener and read by the idle thread, so it is an atomic 32-bit value: a
+ * 64-bit one takes two accesses on this CPU and could be read half written.
+ * The idle thread only needs differences of up to the timeout, and unsigned
+ * subtraction stays right when the counter wraps (every 49.7 days).
+ */
+static atomic_t last_activity = ATOMIC_INIT(0);
+
+static void note_activity(void) { atomic_set(&last_activity, (atomic_val_t)k_uptime_get_32()); }
 static uint8_t max_brightness = CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS;
 static uint8_t min_brightness = CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS;
 static int8_t current_brightness = CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS;
@@ -352,6 +361,13 @@ bool brightness_screen_is_on(void) { return true; }
 
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
 
+/*
+ * Wakes the idle thread. A semaphore, not k_wakeup(): a wake that arrives
+ * just before the thread starts waiting is kept, not lost, so the screen
+ * can't be left on with the thread asleep for good.
+ */
+static K_SEM_DEFINE(idle_wake, 0, 1);
+
 void screen_idle_thread(void)
 {
     while (1)
@@ -359,27 +375,29 @@ void screen_idle_thread(void)
         // Thread should run even if the screen is off, but only if the screen is off through the modifier
         if (screen_on || (!screen_on && off_through_modifier))
         {
-            int64_t now = k_uptime_get();
-            int64_t elapsed = now - last_activity;
-            int64_t remaining = SCREEN_IDLE_TIMEOUT_MS - elapsed;
+            // Read the activity time before the clock, so a key press in between
+            // can't make it later than "now" (the subtraction would wrap).
+            uint32_t last = (uint32_t)atomic_get(&last_activity);
+            uint32_t elapsed = k_uptime_get_32() - last;
+            int64_t remaining = (int64_t)SCREEN_IDLE_TIMEOUT_MS - elapsed;
 
             if (remaining <= 0)
             {
                 screen_set_on(false);
                 off_through_modifier = false; // Reset the flag, because the screen is turned off
                 // After turning off, sleep until next activity (key event will wake screen)
-                k_sleep(K_FOREVER);
+                k_sem_take(&idle_wake, K_FOREVER);
             }
             else
             {
                 // Sleep exactly as long as needed until timeout or next key event
-                k_sleep(K_MSEC(remaining));
+                k_sem_take(&idle_wake, K_MSEC(remaining));
             }
         }
         else
         {
             // If Screen is off, sleep forever (will be interrupted by key event)
-            k_sleep(K_FOREVER);
+            k_sem_take(&idle_wake, K_FOREVER);
         }
     }
 }
@@ -395,9 +413,9 @@ void brightness_wake_screen_on_reconnect(void)
         screen_set_on(true);
 
         // Reset idle timer
-        last_activity = k_uptime_get();
+        note_activity();
 
-        k_wakeup(screen_idle_tid);
+        k_sem_give(&idle_wake);
     }
     else
     {
@@ -509,11 +527,11 @@ static int key_listener(const zmk_event_t *eh)
     /* Screen controls come from &dscr now (PLAN 5.1), not keycodes. */
 
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
-    last_activity = k_uptime_get();
+    note_activity();
     if (!screen_on && !off_through_modifier)
     {
         screen_set_on(true);
-        k_wakeup(screen_idle_tid);
+        k_sem_give(&idle_wake);
     }
 #else
     // Without idle thread: just turn on screen
@@ -634,10 +652,10 @@ K_THREAD_DEFINE(ambient_light_tid, 512, ambient_light_thread, NULL, NULL, NULL, 
 static int init_fixed_brightness(void)
 {
     set_screen_brightness(current_brightness, false);
-    last_activity = k_uptime_get();
+    note_activity();
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
     // Wake up the idle thread at boot
-    k_wakeup(screen_idle_tid);
+    k_sem_give(&idle_wake);
 #else
     LOG_INF("Screen idle timeout disabled");
 #endif
