@@ -29,7 +29,7 @@
 #include "widgets.h"
 
 /* Longest name that fits the box at 40 px (24 px per character, 264 px). */
-#define NAME_MAX 11
+#define LAYER_NAME_MAX 11
 
 #define BOX_MID 140   /* panel 6..274 */
 #define NAME_Y 67     /* capitals' centre */
@@ -39,7 +39,7 @@
 struct layer_box_state {
     bool offline;
     bool latched;
-    char name[NAME_MAX + 1];
+    char name[LAYER_NAME_MAX + 1];
 };
 
 static struct ts_panel panel;
@@ -106,7 +106,7 @@ static struct layer_box_state get_state(const zmk_event_t *eh) {
         snprintf(state.name, sizeof(state.name), "%u", index);
         return state;
     }
-    for (i = 0; i < NAME_MAX && name[i] != '\0'; i++) {
+    for (i = 0; i < LAYER_NAME_MAX && name[i] != '\0'; i++) {
         state.name[i] = (char)toupper((unsigned char)name[i]);
     }
     state.name[i] = '\0';

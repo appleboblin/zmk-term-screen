@@ -46,7 +46,7 @@
 #include "fonts.h"
 #include "widgets.h"
 
-#define NAME_MAX 16 /* user + host, characters (SPEC §7.1) */
+#define PROMPT_NAME_MAX 16 /* user + host, characters (SPEC §7.1) */
 #define ELLIPSIS "\xE2\x80\xA6" /* … U+2026 */
 #define BLINK_MS 500
 
@@ -57,7 +57,7 @@ static lv_obj_t *prompt;
 static bool cursor_shown = true;
 static bool caps_shown;
 
-#define LINE_MAX 30         /* characters, SPEC §5 width budget */
+#define PROMPT_LINE_MAX 30  /* characters, SPEC §5 width budget */
 #define FEEDBACK_MS 1500
 static size_t prefix_len;   /* characters before the command: "user@host ~ ❯" */
 static atomic_t feedback_pct = ATOMIC_INIT(-1); /* -1: no feedback showing */
@@ -65,7 +65,7 @@ static atomic_t feedback_pct = ATOMIC_INIT(-1); /* -1: no feedback showing */
 static void show_cmd(void);
 
 /* The line's text and colour, normal and in caps word, set up once. */
-#define TEXT_MAX (NAME_MAX + 4 + 8)
+#define TEXT_MAX (PROMPT_NAME_MAX + 4 + 8)
 static char normal_text[P_COUNT][TEXT_MAX], caps_text[P_COUNT][TEXT_MAX];
 static lv_color_t normal_color[P_COUNT];
 
@@ -208,7 +208,7 @@ static void show_cmd(void) {
         text[sizeof(text) - 1] = '\0';
     } else {
         snprintf(text, sizeof(text), " brightness %d%%", (int)pct);
-        if (prefix_len + chars(text) + 1 > LINE_MAX) { /* + 1: the cursor */
+        if (prefix_len + chars(text) + 1 > PROMPT_LINE_MAX) { /* + 1: the cursor */
             snprintf(text, sizeof(text), " bri %d%%", (int)pct);
         }
     }
@@ -244,16 +244,16 @@ ZMK_SUBSCRIPTION(widget_prompt, zmk_keycode_state_changed);
 
 void ts_prompt_init(lv_obj_t *screen) {
     /* Room for 16 characters, a 3-byte …, and NUL. */
-    char user[NAME_MAX + 4], host[NAME_MAX + 4], full_host[64];
+    char user[PROMPT_NAME_MAX + 4], host[PROMPT_NAME_MAX + 4], full_host[64];
     size_t user_len;
 
-    cut(user, sizeof(user), CONFIG_TERM_SCREEN_PROMPT_USER, NAME_MAX);
+    cut(user, sizeof(user), CONFIG_TERM_SCREEN_PROMPT_USER, PROMPT_NAME_MAX);
     user_len = strlen(CONFIG_TERM_SCREEN_PROMPT_USER);
     host_name(full_host, sizeof(full_host));
-    if (user_len >= NAME_MAX) {
+    if (user_len >= PROMPT_NAME_MAX) {
         host[0] = '\0'; /* the user alone fills the 16 characters */
     } else {
-        cut(host, sizeof(host), full_host, NAME_MAX - user_len);
+        cut(host, sizeof(host), full_host, PROMPT_NAME_MAX - user_len);
     }
 
     prompt = ts_text(screen, 20, 13, &meslo_14);
