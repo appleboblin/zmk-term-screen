@@ -12,7 +12,11 @@
  * - Caps word (SPEC §7.1, §8.5, PLAN 4.3): the line is uppercase and peach,
  *   except `❯` (keeps its colour) and `█`.
  *
- * Brightness feedback (`brightness NN%`, PLAN 5.2) comes later.
+ * - Brightness feedback (SPEC §7.1, §8.3, PLAN 5.2): after &dscr steps the
+ *   brightness, `status` reads `brightness NN%` for 1.5 s, or `bri NN%` when
+ *   the whole line would pass 30 characters. brightness.c calls
+ *   ts_prompt_show_brightness() from the event thread; the text changes on
+ *   ZMK's display work queue, like the widget listeners' updates.
  *
  * SPEC D9: ZMK raises no event for caps word, so this reads the private
  * `struct behavior_caps_word_data { bool active; }` of every caps word
@@ -22,8 +26,10 @@
  * handled the key, as the mods row does with the HID report (PLAN 3.5).
  */
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <zmk/display.h>
@@ -49,6 +55,14 @@ enum { P_USER, P_AT, P_HOST, P_GAP, P_PATH, P_SPACE, P_ARROW, P_CMD, P_CURSOR, P
 
 static lv_obj_t *prompt;
 static bool cursor_shown = true;
+static bool caps_shown;
+
+#define LINE_MAX 30         /* characters, SPEC §5 width budget */
+#define FEEDBACK_MS 1500
+static size_t prefix_len;   /* characters before the command: "user@host ~ ❯" */
+static atomic_t feedback_pct = ATOMIC_INIT(-1); /* -1: no feedback showing */
+
+static void show_cmd(void);
 
 /* The line's text and colour, normal and in caps word, set up once. */
 #define TEXT_MAX (NAME_MAX + 4 + 8)
@@ -72,6 +86,16 @@ static bool caps_word_active(void) {
         }
     }
     return false;
+}
+
+/* Characters in a UTF-8 string (… and ❯ count as one). */
+static size_t chars(const char *s) {
+    size_t n = 0;
+
+    for (; *s != '\0'; s++) {
+        n += ((*s & 0xC0) != 0x80);
+    }
+    return n;
 }
 
 static void upper(char *dst, const char *src) {
@@ -156,17 +180,60 @@ static void update_cb(struct prompt_state state) {
     }
     if (caps != shown_caps) {
         for (int i = 0; i < P_COUNT; i++) {
-            if (i == P_ARROW || i == P_CURSOR) {
-                continue; /* keep their colours */
+            if (i == P_ARROW || i == P_CURSOR || i == P_CMD) {
+                continue; /* arrow and cursor keep their colours; show_cmd() below */
             }
             set_span(i, caps ? caps_text[i] : normal_text[i], caps ? TS_PEACH : normal_color[i]);
         }
+        caps_shown = caps;
+        show_cmd();
     }
     shown_connected = state.connected;
     shown_caps = caps;
     lv_style_set_text_color(lv_span_get_style(lv_spangroup_get_child(prompt, P_ARROW)),
                             state.connected ? TS_GREEN : TS_RED);
     ts_text_refresh(prompt);
+}
+
+/* --- brightness feedback (PLAN 5.2) --- */
+
+/* The command span: `status`, or the brightness for a moment; caps word
+   makes it uppercase and peach. Display thread only. */
+static void show_cmd(void) {
+    char text[TEXT_MAX], caps[TEXT_MAX];
+    atomic_val_t pct = atomic_get(&feedback_pct);
+
+    if (pct < 0) {
+        strncpy(text, normal_text[P_CMD], sizeof(text) - 1);
+        text[sizeof(text) - 1] = '\0';
+    } else {
+        snprintf(text, sizeof(text), " brightness %d%%", (int)pct);
+        if (prefix_len + chars(text) + 1 > LINE_MAX) { /* + 1: the cursor */
+            snprintf(text, sizeof(text), " bri %d%%", (int)pct);
+        }
+    }
+    if (caps_shown) {
+        upper(caps, text);
+        set_span(P_CMD, caps, TS_PEACH);
+    } else {
+        set_span(P_CMD, text, normal_color[P_CMD]);
+    }
+    ts_text_refresh(prompt);
+}
+
+static void feedback_show_cb(struct k_work *work) { show_cmd(); }
+static K_WORK_DEFINE(feedback_show, feedback_show_cb);
+
+static void feedback_end_cb(struct k_work *work) {
+    atomic_set(&feedback_pct, -1);
+    show_cmd();
+}
+static K_WORK_DELAYABLE_DEFINE(feedback_end, feedback_end_cb);
+
+void ts_prompt_show_brightness(uint8_t pct) {
+    atomic_set(&feedback_pct, pct);
+    k_work_submit_to_queue(zmk_display_work_q(), &feedback_show);
+    k_work_reschedule_for_queue(zmk_display_work_q(), &feedback_end, K_MSEC(FEEDBACK_MS));
 }
 
 ZMK_DISPLAY_WIDGET_LISTENER(widget_prompt, struct prompt_state, update_cb, get_state)
@@ -214,6 +281,9 @@ void ts_prompt_init(lv_obj_t *screen) {
             upper(caps_text[i], parts[i].text);
             normal_color[i] = parts[i].color;
             set_span(i, normal_text[i], normal_color[i]);
+            if (i < P_CMD) {
+                prefix_len += chars(normal_text[i]);
+            }
         }
     }
     ts_text_refresh(prompt);
