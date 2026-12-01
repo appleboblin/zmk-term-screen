@@ -311,6 +311,10 @@ void set_screen_brightness(uint8_t value, bool ambient)
 static bool screen_on = true;
 // --- Screen on/off ---
 
+#if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
+extern const k_tid_t screen_idle_tid; // the idle thread, below
+#endif
+
 static void screen_set_on(bool on)
 {
     if (on && !screen_on)
@@ -326,6 +330,11 @@ static void screen_set_on(bool on)
         fade_to_brightness(0, clamp_brightness(current_brightness + brightness_modifier));
         screen_on = true;
         off_through_modifier = false; // Reset the flag, because the screen is turned on again
+#if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
+        // The idle countdown starts again from now; the thread sleeps while the screen is off.
+        last_activity = k_uptime_get();
+        k_wakeup(screen_idle_tid);
+#endif
         LOG_INF("Screen on (smooth)");
     }
     else if (!on && screen_on)
@@ -356,8 +365,10 @@ void screen_idle_thread(void)
 {
     while (1)
     {
-        // Thread should run even if the screen is off, but only if the screen is off through the modifier
-        if (screen_on || (!screen_on && off_through_modifier))
+        // Count down only while the screen is on. Once it is off (idle, &dscr, or dimmed
+        // to off), sleep until screen_set_on(true) wakes the thread. A screen the user
+        // turned off keeps off_through_modifier, so typing doesn't wake it (SPEC §8.3).
+        if (screen_on)
         {
             int64_t now = k_uptime_get();
             int64_t elapsed = now - last_activity;
@@ -366,7 +377,6 @@ void screen_idle_thread(void)
             if (remaining <= 0)
             {
                 screen_set_on(false);
-                off_through_modifier = false; // Reset the flag, because the screen is turned off
                 // After turning off, sleep until next activity (key event will wake screen)
                 k_sleep(K_FOREVER);
             }
@@ -388,20 +398,15 @@ K_THREAD_DEFINE(screen_idle_tid, 512, screen_idle_thread, NULL, NULL, NULL, 7, 0
 
 void brightness_wake_screen_on_reconnect(void)
 {
-    if (!screen_on)
+    if (!screen_on && !off_through_modifier)
     {
         LOG_INF("Peripheral reconnected, waking screen");
 
-        screen_set_on(true);
-
-        // Reset idle timer
-        last_activity = k_uptime_get();
-
-        k_wakeup(screen_idle_tid);
+        screen_set_on(true); // also restarts the idle countdown
     }
     else
     {
-        LOG_DBG("Peripheral reconnected but screen already on");
+        LOG_DBG("Peripheral reconnected but screen already on or turned off by the user");
     }
 }
 
@@ -421,11 +426,14 @@ static void increase_brightness(void)
     {
         brightness_modifier += safe_increase;
         LOG_DBG("Brightness modifier increased by %d to %d", safe_increase, brightness_modifier);
-        set_screen_brightness(current_brightness, false);
 
-        // Check if we should turn screen on
-        if (should_screen_turn_on(current_brightness, brightness_modifier) && off_through_modifier)
+        if (screen_on)
         {
+            set_screen_brightness(current_brightness, false);
+        }
+        else if (should_screen_turn_on(current_brightness, brightness_modifier))
+        {
+            // Changing the brightness turns an off screen on at the new level
             LOG_INF("Brightness sufficient to turn screen on");
             screen_set_on(true);
         }
@@ -446,14 +454,22 @@ static void decrease_brightness(void)
     {                                         // safe_decrease will be negative for decreases
         brightness_modifier += safe_decrease; // Adding a negative value decreases
         LOG_DBG("Brightness modifier decreased by %d to %d", -safe_decrease, brightness_modifier);
-        set_screen_brightness(current_brightness, false);
 
-        // Check if we should turn screen off
         if (should_screen_turn_off(current_brightness, brightness_modifier))
         {
+            // Below the minimum: off, and it stays off until &dscr turns it on again
             LOG_INF("Brightness too low, turning screen off");
             off_through_modifier = true;
             screen_set_on(false);
+        }
+        else if (screen_on)
+        {
+            set_screen_brightness(current_brightness, false);
+        }
+        else
+        {
+            // Changing the brightness turns an off screen on at the new level
+            screen_set_on(true);
         }
     }
     else
