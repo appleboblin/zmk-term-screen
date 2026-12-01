@@ -1,0 +1,14 @@
+# term-screen settings (zmk-config docs/term-screen/SPEC.md §7.3). Put one
+# node in the keymap; only the screen dongle reads it.
+
+description: term-screen dongle screen settings
+
+compatible: "zmk,term-screen"
+
+properties:
+  left-positions:
+    type: array
+    description: >
+      Key positions on the left half, to tell which split slot is the left
+      half (battery panels). Optional: without it, a key is on the left half
+      when its centre is left of the middle of the keyboard's physical layout.
