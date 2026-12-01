@@ -124,6 +124,15 @@ static void set_mods(uint8_t want) {
 static void tick(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(tick_work, tick);
 
+/* A second checksum 1 s into each step, for things that last less than a
+   step (the 1.5 s brightness feedback, PLAN 5.2). */
+static uint32_t screen_crc(void);
+static unsigned peek_step;
+static void peek(struct k_work *work) {
+    printk("sim: screen 1 s into step %u: %08x\n", peek_step, screen_crc());
+}
+static K_WORK_DELAYABLE_DEFINE(peek_work, peek);
+
 /*
  * Checksum of what the screen shows, logged once per step. The simulator's
  * clock is simulated, so the same firmware gives the same checksums every
@@ -177,6 +186,8 @@ static void tick(struct k_work *work) {
            (unsigned)(i % ARRAY_SIZE(script)), ts_halves_left_slot(),
            ts_halves_level(ts_halves_left_slot()), ts_halves_level(1 - ts_halves_left_slot()));
 
+    peek_step = i % ARRAY_SIZE(script);
+    k_work_schedule(&peek_work, K_SECONDS(1));
     i++;
     k_work_schedule(&tick_work, K_SECONDS(2));
 }

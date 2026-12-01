@@ -7,6 +7,7 @@
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <term_screen/screen.h>
+#include "widgets/widgets.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -485,6 +486,10 @@ void ts_screen_brightness_step(int dir)
     else if (dir < 0)
     {
         decrease_brightness();
+    }
+    if (dir != 0 && screen_on)
+    {
+        ts_prompt_show_brightness(ts_screen_brightness_percent()); // PLAN 5.2
     }
 }
 
