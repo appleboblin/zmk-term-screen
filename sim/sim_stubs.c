@@ -69,7 +69,14 @@ static const struct step script[] = {
     {5, 12, 91, true, 0, -1, 0},                  /* NUMPAD with no key held: latched (peach + lock) */
     {-1, 12, 91, true, 0, 0, 0},                  /* base; caps word key: prompt uppercase peach */
     {-1, 12, 91, true, 0, 0, 0},                  /* caps word key again: back to normal */
+    {-1, 12, 91, true, 0, 0, 1},                  /* &dscr DSCR_TOG: screen off */
+    {-1, 12, 91, true, 0, 0, 1},                  /* &dscr DSCR_TOG: screen on */
+    {-1, 12, 91, true, 0, 1, 2},                  /* &dscr DSCR_DN (a right-half key): one step dimmer */
+    {-1, 12, 91, true, 0, 1, 3},                  /* &dscr DSCR_UP (a right-half key): one step brighter */
 };
+
+/* From the shield's brightness.c (include/term_screen/screen.h). */
+uint8_t ts_screen_brightness_percent(void);
 
 /* From the shield's halves.c, to log what the battery panels show. */
 uint8_t ts_halves_left_slot(void);
@@ -164,6 +171,8 @@ static void tick(struct k_work *work) {
         .endpoint = {.transport = st->usb ? ZMK_TRANSPORT_USB : ZMK_TRANSPORT_NONE}});
     set_mods(st->mods);
     press(st);
+    printk("sim: step %u, brightness %u%%\n", (unsigned)(i % ARRAY_SIZE(script)),
+           ts_screen_brightness_percent());
     printk("sim: step %u, left panel slot %u (%u%%), right panel %u%%\n",
            (unsigned)(i % ARRAY_SIZE(script)), ts_halves_left_slot(),
            ts_halves_level(ts_halves_left_slot()), ts_halves_level(1 - ts_halves_left_slot()));

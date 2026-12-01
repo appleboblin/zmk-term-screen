@@ -1,0 +1,16 @@
+/*
+ * &dscr: screen controls for the term_screen dongle (SPEC §8.3, D7).
+ * Include it from the keymap: every image that compiles the keymap gets the
+ * behavior, and it does nothing unless the term_screen shield is built in.
+ * Node name: 8 characters at most (zmk-config dual-mode SPEC §5.5).
+ */
+#include <dt-bindings/zmk/dscr.h>
+
+/ {
+    behaviors {
+        dscr: dscr {
+            compatible = "zmk,behavior-term-screen";
+            #binding-cells = <1>;
+        };
+    };
+};

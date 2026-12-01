@@ -2,6 +2,7 @@
    native_sim//zmk_display_testing. Layers are switched by sim_stubs.c, not keys. */
 #include <dt-bindings/zmk/keys.h>
 #include <behaviors.dtsi>
+#include <behaviors/dscr.dtsi>
 
 /* Layer indexes, as in zmk-config corne.keymap. */
 #define GRAPHITE 0
@@ -15,8 +16,8 @@
 / {
     keymap {
         compatible = "zmk,keymap";
-        /* Position 0 on the base layer: caps word, pressed by sim_stubs.c (PLAN 4.3). */
-        graphite { display-name = "Graphite"; bindings = <&caps_word &none &none &none>; };
+        /* Base layer, pressed by sim_stubs.c: caps word (PLAN 4.3), screen controls (5.1). */
+        graphite { display-name = "Graphite"; bindings = <&caps_word &dscr DSCR_TOG &dscr DSCR_DN &dscr DSCR_UP>; };
         qwerty   { display-name = "QWERTY";   bindings = <&none &none &none &none>; };
         numrow   { display-name = "NumRow";   bindings = <&none &none &none &none>; };
         nav      { display-name = "Nav";      bindings = <&none &none &none &none>; };
