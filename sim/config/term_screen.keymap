@@ -4,7 +4,12 @@
 #include <behaviors.dtsi>
 #include <behaviors/dscr.dtsi>
 
-/* Layer indexes, as in zmk-config corne.keymap. */
+/* The bar and the layer indexes: from the user's config when the build puts
+   it on the include path (zmk-config `just sim` adds its config/ folder, which
+   has term_screen_bar.dtsi), else the example below, a copy of the Corne's. */
+#if __has_include("term_screen_bar.dtsi")
+#include "term_screen_bar.dtsi"
+#else
 #define GRAPHITE 0
 #define QWERT 1
 #define NUMROW 2
@@ -12,6 +17,8 @@
 #define FN 4
 #define NUMPAD 5
 #define SYS 6
+#define TS_SIM_EXAMPLE_BAR
+#endif
 
 / {
     keymap {
@@ -27,7 +34,8 @@
     };
 };
 
-/* The Corne's bar, as in zmk-config corne.keymap (PLAN 8.1). */
+#ifdef TS_SIM_EXAMPLE_BAR
+/* Example bar: the Corne's (PLAN 8.1). */
 / {
     term_screen_config: term_screen_config {
         compatible = "zmk,term-screen";
@@ -41,3 +49,4 @@
         };
     };
 };
+#endif
