@@ -1,5 +1,5 @@
-# term-screen settings (zmk-config docs/term-screen/SPEC.md §7.3). Put one
-# node in the keymap; only the screen dongle reads it.
+# term-screen settings (zmk-config docs/term-screen/SPEC.md §7.3, §7.5).
+# Put one node in the keymap; only the screen dongle reads it.
 
 description: term-screen dongle screen settings
 
@@ -12,3 +12,30 @@ properties:
       Key positions on the left half, to tell which split slot is the left
       half (battery panels). Optional: without it, a key is on the left half
       when its centre is left of the middle of the keyboard's physical layout.
+
+child-binding:
+  description: >
+    The bottom bar ("bar" child node). Its children are the bar's slots, in
+    the order they appear. Without a bar node, every layer gets its own slot.
+  child-binding:
+    description: One slot of the bottom bar
+    properties:
+      layers:
+        type: array
+        required: true
+        description: >
+          Layer indexes (use the keymap's layer macros). A slot with several
+          layers shows the label of the first active one, or the last label
+          when none is active.
+      labels:
+        type: string-array
+        required: true
+        description: One label per layer, at most 6 characters.
+      only-while-active:
+        type: boolean
+        description: Hide the slot while none of its layers is active.
+      latch:
+        type: boolean
+        description: >
+          Show a latched layer (on while no key is held, e.g. a sticky or
+          toggled numpad) with the latch look (PLAN 4.2).

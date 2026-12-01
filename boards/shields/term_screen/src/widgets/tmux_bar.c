@@ -5,12 +5,19 @@
  * nothing is in use (e.g. the host is asleep), the preferred output in red.
  * ZMK raises zmk_endpoint_changed on every change of the selected endpoint.
  *
- * Layer list: fixed slots for the Corne keymap (v1, SPEC §7.5). The highest
- * active layer is pink with `*`; everything is gray while OFFLINE. Latched
- * NUMPAD (`pad` peach + lock) comes with PLAN 4.2.
+ * Layer list (SPEC §7.5, PLAN 8.1): the slots come from the bar node of the
+ * zmk,term-screen node in the keymap, in order. A slot shows the label of
+ * its first active layer (the last label when none is active), and is hidden
+ * while inactive if only-while-active is set. The slot holding the highest
+ * active layer is pink with `*`; everything is gray while OFFLINE. A slot
+ * with layer 0 (the base layer, always on) is never shown as "lower".
+ * Without a bar node, each layer gets a slot labelled with the first three
+ * letters of its name, lowercased. Latched layers (`latch`, PLAN 4.2) come
+ * later.
  */
 #include <zephyr/kernel.h>
 
+#include <ctype.h>
 #include <stdio.h>
 
 #include <zmk/display.h>
@@ -31,22 +38,82 @@
 #include "fonts.h"
 #include "widgets.h"
 
-/* Layer indexes in zmk-config corne.keymap. */
-#define LAYER_QWERT 1
-
 struct slot {
-    const char *name;
-    uint8_t layer;
-    bool always; /* false: shown only while active */
+    const uint8_t *layers;
+    const char *const *labels;
+    uint8_t len;
+    bool only_while_active;
+    bool latch;
 };
 
-/* After the base slot (gph/qwt), in this order. */
-static const struct slot slots[] = {
-    {"nr", 2, true}, {"nav", 3, true}, {"fn", 4, true}, {"pad", 5, false}, {"sys", 6, false},
-};
+#define LABEL_MAX 6
+#define SLOT_TEXT (1 + LABEL_MAX + 1 + 1) /* " label*" + NUL */
 
-#define SLOT_COUNT (1 + ARRAY_SIZE(slots)) /* base + slots */
-#define SLOT_TEXT 8                        /* " nav*" + NUL, with room */
+#define TS_CONFIG DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_term_screen)
+#define BAR_NODE DT_CHILD(TS_CONFIG, bar)
+
+#if DT_NODE_EXISTS(BAR_NODE)
+
+#define LABEL_FITS(node, prop, idx)                                                                \
+    BUILD_ASSERT(sizeof(DT_PROP_BY_IDX(node, prop, idx)) <= LABEL_MAX + 1,                         \
+                 "term-screen bar: labels are at most 6 characters");
+#define LAYER_EXISTS(node, prop, idx)                                                              \
+    BUILD_ASSERT(DT_PROP_BY_IDX(node, prop, idx) < ZMK_KEYMAP_LAYERS_LEN,                          \
+                 "term-screen bar: layer index past the keymap's last layer");
+#define SLOT_ARRAYS(node)                                                                          \
+    BUILD_ASSERT(DT_PROP_LEN(node, layers) == DT_PROP_LEN(node, labels),                           \
+                 "term-screen bar: give each slot one label per layer");                         \
+    DT_FOREACH_PROP_ELEM(node, labels, LABEL_FITS)                                                 \
+    DT_FOREACH_PROP_ELEM(node, layers, LAYER_EXISTS)                                               \
+    static const uint8_t UTIL_CAT(slot_layers_, DT_DEP_ORD(node))[] = DT_PROP(node, layers);      \
+    static const char *const UTIL_CAT(slot_labels_, DT_DEP_ORD(node))[] = DT_PROP(node, labels);
+#define SLOT_ENTRY(node)                                                                           \
+    {                                                                                              \
+        .layers = UTIL_CAT(slot_layers_, DT_DEP_ORD(node)),                                        \
+        .labels = UTIL_CAT(slot_labels_, DT_DEP_ORD(node)),                                        \
+        .len = DT_PROP_LEN(node, layers),                                                          \
+        .only_while_active = DT_PROP(node, only_while_active),                                     \
+        .latch = DT_PROP(node, latch),                                                             \
+    },
+
+DT_FOREACH_CHILD(BAR_NODE, SLOT_ARRAYS)
+
+static const struct slot slots[] = {DT_FOREACH_CHILD(BAR_NODE, SLOT_ENTRY)};
+
+#define SLOT_COUNT ARRAY_SIZE(slots)
+
+static void slots_init(void) {}
+
+#else /* no bar node: one slot per layer */
+
+#define SLOT_COUNT ZMK_KEYMAP_LAYERS_LEN
+
+static uint8_t auto_layers[SLOT_COUNT];
+static char auto_text[SLOT_COUNT][4];
+static const char *auto_labels[SLOT_COUNT];
+static struct slot slots[SLOT_COUNT];
+
+/* Label: the first three letters of the layer's name, lowercased. */
+static void slots_init(void) {
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        const char *name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(i));
+        int n = 0;
+
+        if (name == NULL || name[0] == '\0') {
+            snprintf(auto_text[i], sizeof(auto_text[i]), "%d", i);
+        } else {
+            for (; n < 3 && name[n] != '\0'; n++) {
+                auto_text[i][n] = (char)tolower((unsigned char)name[n]);
+            }
+            auto_text[i][n] = '\0';
+        }
+        auto_layers[i] = i;
+        auto_labels[i] = auto_text[i];
+        slots[i] = (struct slot){.layers = &auto_layers[i], .labels = &auto_labels[i], .len = 1};
+    }
+}
+
+#endif
 
 struct tmux_bar_state {
     /* badge */
@@ -94,27 +161,31 @@ static void layer_state(struct tmux_bar_state *state) {
     bool offline = ts_halves_connected_count() == 0;
     uint8_t highest = zmk_keymap_highest_layer_active();
     bool lower = IS_ENABLED(CONFIG_TERM_SCREEN_SHOW_LOWER_LAYERS);
-    bool top;
+    bool first = true;
 
-    /* Base slot: qwt while QWERTY is on, else gph. Never "lower". */
-    top = !offline && highest <= LAYER_QWERT;
-    snprintf(state->text[0], SLOT_TEXT, "%s%s", layer_active(LAYER_QWERT) ? "qwt" : "gph",
-             top ? "*" : "");
-    state->color[0] = top ? SLOT_HIGHEST : SLOT_GRAY;
-
-    for (size_t i = 0; i < ARRAY_SIZE(slots); i++) {
+    for (size_t i = 0; i < SLOT_COUNT; i++) {
         const struct slot *s = &slots[i];
-        bool active = layer_active(s->layer);
+        const char *label = s->labels[s->len - 1];
+        bool active = false, top = false, base = false;
 
-        top = !offline && highest == s->layer;
-        if (!s->always && !active) {
-            state->text[i + 1][0] = '\0';
+        for (int j = s->len - 1; j >= 0; j--) {
+            if (layer_active(s->layers[j])) {
+                active = true;
+                label = s->labels[j]; /* ends on the first active one */
+            }
+            top |= s->layers[j] == highest;
+            base |= s->layers[j] == 0;
+        }
+        top &= !offline;
+        if (s->only_while_active && !active) {
+            state->text[i][0] = '\0';
             continue;
         }
-        snprintf(state->text[i + 1], SLOT_TEXT, " %s%s", s->name, top ? "*" : "");
-        state->color[i + 1] = top                         ? SLOT_HIGHEST
-                              : (!offline && active && lower) ? SLOT_LOWER
-                                                              : SLOT_GRAY;
+        snprintf(state->text[i], SLOT_TEXT, "%s%s%s", first ? "" : " ", label, top ? "*" : "");
+        first = false;
+        state->color[i] = top                                   ? SLOT_HIGHEST
+                          : (!offline && active && lower && !base) ? SLOT_LOWER
+                                                                   : SLOT_GRAY;
     }
 }
 
@@ -163,6 +234,7 @@ void ts_tmux_bar_init(lv_obj_t *screen) {
     badge_text = ts_text_box(screen, 0, 64, 228, &meslo_bold_12, LV_TEXT_ALIGN_CENTER);
     ts_run(badge_text, "", TS_BASE);
 
+    slots_init();
     layer_text = ts_text(screen, 64, 228, &meslo_12);
     for (int i = 0; i < SLOT_COUNT; i++) {
         ts_run(layer_text, "", TS_OVERLAY0);
