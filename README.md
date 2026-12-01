@@ -150,7 +150,7 @@ YADS's ambient light sensor options are still there (`CONFIG_DONGLE_SCREEN_AMBIE
 
 ## Simulator
 
-`sim/` runs the screen on your desktop in an SDL window, with scripted fake data (layers, batteries, disconnects, key presses), so layout changes can be checked without hardware. See [`sim/README.md`](sim/README.md).
+`sim/` runs the screen on your desktop in an SDL window, with scripted fake data (layers, batteries, disconnects, key presses), so layout changes can be checked without hardware. It draws your own bar if your config keeps it in `term_screen_bar.dtsi` and the build puts that folder on the include path (zmk-config's `just sim` does); otherwise a copy of the Corne's. See [`sim/README.md`](sim/README.md).
 
 ## Fonts
 
