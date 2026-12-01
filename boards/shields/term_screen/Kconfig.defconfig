@@ -34,8 +34,10 @@ config LV_Z_DOUBLE_VDB
 config LV_Z_FLUSH_THREAD
     default y
 
+# LVGL heap. 16 KiB ran out once the latched NUMPAD lock was added (peak
+# 14.3 KiB plus fragmentation; PLAN 4.2): 24 KiB leaves room (owner, Nov 30).
 config LV_Z_MEM_POOL_SIZE
-    default 16384
+    default 24576
 
 config LV_DPI_DEF
     default 261

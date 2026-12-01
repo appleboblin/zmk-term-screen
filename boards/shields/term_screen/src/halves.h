@@ -15,6 +15,11 @@
  * zmk,term-screen node's left-positions, or, without that list, if its
  * centre is left of the middle of the keyboard's physical layout. Slot 0 is
  * left until a key is pressed; nothing is saved.
+ *
+ * Held keys (SPEC §8.1, PLAN 4.2): one bit per key position and source, set
+ * on press and cleared on release, so applying an event twice is harmless
+ * (a counter wouldn't be). A half's keys are cleared when it disconnects,
+ * since its releases will never arrive.
  */
 #pragma once
 
@@ -37,6 +42,9 @@ void ts_halves_apply(const zmk_event_t *eh);
 uint8_t ts_halves_level(uint8_t source);
 
 bool ts_halves_connected(uint8_t source);
+
+/* True while any key is held, on either half (latched layers, SPEC §8.1). */
+bool ts_halves_key_held(void);
 
 /* Slot of the left half (0 until learned) and of the right half. */
 uint8_t ts_halves_left_slot(void);
