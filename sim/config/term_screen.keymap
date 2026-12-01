@@ -15,7 +15,8 @@
 / {
     keymap {
         compatible = "zmk,keymap";
-        graphite { display-name = "Graphite"; bindings = <&none &none &none &none>; };
+        /* Position 0 on the base layer: caps word, pressed by sim_stubs.c (PLAN 4.3). */
+        graphite { display-name = "Graphite"; bindings = <&caps_word &none &none &none>; };
         qwerty   { display-name = "QWERTY";   bindings = <&none &none &none &none>; };
         numrow   { display-name = "NumRow";   bindings = <&none &none &none &none>; };
         nav      { display-name = "Nav";      bindings = <&none &none &none &none>; };

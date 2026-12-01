@@ -9,8 +9,17 @@
  * - `❯` green while both halves are connected, red otherwise (PLAN 3.6).
  * - Cursor blinks 500 ms on / 500 ms off, paused while the screen is off.
  *
- * Brightness feedback (`brightness NN%`, PLAN 5.2) and caps word (PLAN 4.3)
- * come later.
+ * - Caps word (SPEC §7.1, §8.5, PLAN 4.3): the line is uppercase and peach,
+ *   except `❯` (keeps its colour) and `█`.
+ *
+ * Brightness feedback (`brightness NN%`, PLAN 5.2) comes later.
+ *
+ * SPEC D9: ZMK raises no event for caps word, so this reads the private
+ * `struct behavior_caps_word_data { bool active; }` of every caps word
+ * instance (ZMK 4de3133, app/src/behaviors/behavior_caps_word.c). Re-check
+ * that struct whenever zmk-config moves its ZMK pin, and switch to an event
+ * if upstream adds one. It is read in the display callback, after ZMK has
+ * handled the key, as the mods row does with the HID report (PLAN 3.5).
  */
 #include <zephyr/kernel.h>
 
@@ -20,6 +29,8 @@
 #include <zmk/display.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/keycode_state_changed.h>
+#include <zmk/events/position_state_changed.h>
 
 #include <term_screen/palette.h>
 
@@ -38,6 +49,39 @@ enum { P_USER, P_AT, P_HOST, P_GAP, P_PATH, P_SPACE, P_ARROW, P_CMD, P_CURSOR, P
 
 static lv_obj_t *prompt;
 static bool cursor_shown = true;
+
+/* The line's text and colour, normal and in caps word, set up once. */
+#define TEXT_MAX (NAME_MAX + 4 + 8)
+static char normal_text[P_COUNT][TEXT_MAX], caps_text[P_COUNT][TEXT_MAX];
+static lv_color_t normal_color[P_COUNT];
+
+/* --- caps word (SPEC D9) --- */
+
+struct caps_word_data_d9 { /* = struct behavior_caps_word_data, ZMK 4de3133 */
+    bool active;
+};
+
+#define CAPS_WORD_DEV(node) DEVICE_DT_GET(node),
+static const struct device *const caps_words[] = {
+    DT_FOREACH_STATUS_OKAY(zmk_behavior_caps_word, CAPS_WORD_DEV)};
+
+static bool caps_word_active(void) {
+    for (size_t i = 0; i < ARRAY_SIZE(caps_words); i++) {
+        if (((const struct caps_word_data_d9 *)caps_words[i]->data)->active) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void upper(char *dst, const char *src) {
+    size_t i;
+
+    for (i = 0; i < TEXT_MAX - 1 && src[i] != '\0'; i++) {
+        dst[i] = (char)toupper((unsigned char)src[i]); /* leaves … and ❯ bytes alone */
+    }
+    dst[i] = '\0';
+}
 
 /* Copy at most n characters of src, then … if it was longer. */
 static void cut(char *dst, size_t size, const char *src, size_t n) {
@@ -104,6 +148,22 @@ static struct prompt_state get_state(const zmk_event_t *eh) {
 }
 
 static void update_cb(struct prompt_state state) {
+    static int shown_connected = -1, shown_caps = -1;
+    bool caps = caps_word_active();
+
+    if (state.connected == shown_connected && caps == shown_caps) {
+        return; /* most key presses change nothing here */
+    }
+    if (caps != shown_caps) {
+        for (int i = 0; i < P_COUNT; i++) {
+            if (i == P_ARROW || i == P_CURSOR) {
+                continue; /* keep their colours */
+            }
+            set_span(i, caps ? caps_text[i] : normal_text[i], caps ? TS_PEACH : normal_color[i]);
+        }
+    }
+    shown_connected = state.connected;
+    shown_caps = caps;
     lv_style_set_text_color(lv_span_get_style(lv_spangroup_get_child(prompt, P_ARROW)),
                             state.connected ? TS_GREEN : TS_RED);
     ts_text_refresh(prompt);
@@ -111,6 +171,9 @@ static void update_cb(struct prompt_state state) {
 
 ZMK_DISPLAY_WIDGET_LISTENER(widget_prompt, struct prompt_state, update_cb, get_state)
 ZMK_SUBSCRIPTION(widget_prompt, zmk_peripheral_battery_state_changed);
+/* Caps word turns on with a key press and off on a key press or keycode. */
+ZMK_SUBSCRIPTION(widget_prompt, zmk_position_state_changed);
+ZMK_SUBSCRIPTION(widget_prompt, zmk_keycode_state_changed);
 
 void ts_prompt_init(lv_obj_t *screen) {
     /* Room for 16 characters, a 3-byte …, and NUL. */
@@ -130,15 +193,29 @@ void ts_prompt_init(lv_obj_t *screen) {
     for (int i = 0; i < P_COUNT; i++) {
         ts_run(prompt, "", TS_TEXT);
     }
-    set_span(P_USER, user, TS_PINK);
-    set_span(P_AT, (user[0] != '\0' && host[0] != '\0') ? "@" : "", TS_SUBTEXT0);
-    set_span(P_HOST, host, TS_PINK);
-    set_span(P_GAP, (user[0] != '\0' || host[0] != '\0') ? " " : "", TS_TEXT);
-    set_span(P_PATH, "~", TS_BLUE);
-    set_span(P_SPACE, " ", TS_TEXT);
-    set_span(P_ARROW, TS_GLYPH_PROMPT, TS_RED);
-    set_span(P_CMD, " status", TS_TEXT);
-    set_span(P_CURSOR, TS_GLYPH_CURSOR, TS_ROSEWATER);
+    {
+        const struct {
+            const char *text;
+            lv_color_t color;
+        } parts[P_COUNT] = {
+            [P_USER] = {user, TS_PINK},
+            [P_AT] = {(user[0] != '\0' && host[0] != '\0') ? "@" : "", TS_SUBTEXT0},
+            [P_HOST] = {host, TS_PINK},
+            [P_GAP] = {(user[0] != '\0' || host[0] != '\0') ? " " : "", TS_TEXT},
+            [P_PATH] = {"~", TS_BLUE},
+            [P_SPACE] = {" ", TS_TEXT},
+            [P_ARROW] = {TS_GLYPH_PROMPT, TS_RED},
+            [P_CMD] = {" status", TS_TEXT},
+            [P_CURSOR] = {TS_GLYPH_CURSOR, TS_ROSEWATER},
+        };
+
+        for (int i = 0; i < P_COUNT; i++) {
+            strncpy(normal_text[i], parts[i].text, TEXT_MAX - 1);
+            upper(caps_text[i], parts[i].text);
+            normal_color[i] = parts[i].color;
+            set_span(i, normal_text[i], normal_color[i]);
+        }
+    }
     ts_text_refresh(prompt);
 
     lv_timer_create(blink_cb, BLINK_MS, NULL);
