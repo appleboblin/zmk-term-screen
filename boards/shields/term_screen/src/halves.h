@@ -9,6 +9,12 @@
  * Widgets call ts_halves_apply(eh) at the start of their get_state function,
  * so the state is current whatever order ZMK runs the listeners in. Applying
  * the same event twice is harmless.
+ *
+ * Sides (SPEC D8, §7.3, PLAN 4.1): the slot that sends a left-half key
+ * press is the left half. A key is a left-half key if it is in the
+ * zmk,term-screen node's left-positions, or, without that list, if its
+ * centre is left of the middle of the keyboard's physical layout. Slot 0 is
+ * left until a key is pressed; nothing is saved.
  */
 #pragma once
 
@@ -23,13 +29,18 @@
 #define TS_HALVES 2 /* simulator: no split, halves faked by sim_stubs.c */
 #endif
 
-/* Update from a ZMK event if it concerns the halves; NULL is ignored. */
+/* Update from a ZMK event if it concerns the halves (battery level, or a key
+   press that shows which slot is left); NULL is ignored. */
 void ts_halves_apply(const zmk_event_t *eh);
 
 /* Battery level of a split slot, 0 when disconnected or unknown. */
 uint8_t ts_halves_level(uint8_t source);
 
 bool ts_halves_connected(uint8_t source);
+
+/* Slot of the left half (0 until learned) and of the right half. */
+uint8_t ts_halves_left_slot(void);
+uint8_t ts_halves_right_slot(void);
 
 /* Number of connected halves, 0..TS_HALVES. */
 uint8_t ts_halves_connected_count(void);

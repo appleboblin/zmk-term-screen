@@ -1,4 +1,32 @@
 /* Simulator stand-ins for the XIAO + Waveshare 1.69" (SPEC §3). */
+#include <dt-bindings/zmk/matrix_transform.h>
+#include <physical_layouts.dtsi>
+
+/* A tiny keyboard for side learning (PLAN 4.1): positions 0 and 1 on the
+   left half, 2 and 3 on the right, with a gap in the middle like a split. */
+/ {
+    chosen {
+        zmk,physical-layout = &sim_layout;
+    };
+
+    sim_transform: sim_transform {
+        compatible = "zmk,matrix-transform";
+        rows = <2>;
+        columns = <2>;
+        map = <RC(0,0) RC(0,1) RC(1,0) RC(1,1)>;
+    };
+
+    sim_layout: sim_layout {
+        compatible = "zmk,physical-layout";
+        display-name = "sim";
+        transform = <&sim_transform>;
+        kscan = <&kscan>;
+        keys = <&key_physical_attrs 100 100   0 0 0 0 0>
+             , <&key_physical_attrs 100 100 100 0 0 0 0>
+             , <&key_physical_attrs 100 100 300 0 0 0 0>
+             , <&key_physical_attrs 100 100 400 0 0 0 0>;
+    };
+};
 / {
     fake_pwm: fake_pwm {
         compatible = "zephyr,fake-pwm";

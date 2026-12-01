@@ -9,6 +9,7 @@
 #include <zephyr/fff.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/position_state_changed.h>
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/events/endpoint_changed.h>
@@ -43,22 +44,40 @@ static void battery(uint8_t source, uint8_t pct) {
  */
 struct step {
     int8_t layer;
-    uint8_t left, right;
+    uint8_t left, right; /* battery of slot 0 and slot 1 */
     bool usb;    /* USB selected (badge pink) or nothing selected (red) */
     uint8_t mods; /* MOD_* held during this step (pressed through ZMK's HID) */
+    int8_t press_slot; /* split slot that presses press_pos this step, -1 = none */
+    uint8_t press_pos; /* sim.overlay: 0, 1 on the left half, 2, 3 on the right */
 };
 
 static const struct step script[] = {
-    {-1, 0, 0, true, 0},                   /* boot: OFFLINE */
-    {-1, 82, 43, true, MOD_LSFT},          /* GRAPHITE, gph*, SFT */
-    {3, 82, 43, true, MOD_LCTL},           /* NAV, nav*, CTL */
-    {4, 81, 43, true, 0},                  /* FUNCTION, fn* */
-    {5, 81, 42, true, MOD_RSFT | MOD_LGUI}, /* NUMPAD, pad*, SFT GUI (right shift) */
-    {6, 81, 42, true, MOD_RALT},           /* SYS, sys*, ALT (right alt) */
-    {2, 80, 0, false, 0},                  /* NUMROW, right half gone, host asleep */
-    {1, 80, 91, true, MOD_LCTL | MOD_LALT | MOD_LSFT | MOD_LGUI}, /* QWERTY, all mods */
-    {-1, 12, 91, true, 0},                 /* left low */
+    {-1, 0, 0, true, 0, -1, 0},                   /* boot: OFFLINE */
+    {-1, 82, 43, true, MOD_LSFT, -1, 0},          /* GRAPHITE, gph*, SFT */
+    {3, 82, 43, true, MOD_LCTL, -1, 0},           /* NAV, nav*, CTL */
+    {4, 81, 43, true, 0, 1, 0},                   /* FUNCTION; slot 1 presses a left key: panels swap, 43 left */
+    {5, 81, 42, true, MOD_RSFT | MOD_LGUI, 0, 3}, /* NUMPAD; slot 0 presses a right key: stays swapped */
+    {6, 81, 42, true, MOD_RALT, 0, 1},            /* SYS; slot 0 presses a left key: back, 81 left */
+    {2, 80, 0, false, 0, 1, 2},                   /* NUMROW, slot 1 gone (right panel red), host asleep */
+    {1, 80, 91, true, MOD_LCTL | MOD_LALT | MOD_LSFT | MOD_LGUI, -1, 0}, /* QWERTY, all mods */
+    {-1, 12, 91, true, 0, -1, 0},                 /* left low */
 };
+
+/* From the shield's halves.c, to log what the battery panels show. */
+uint8_t ts_halves_left_slot(void);
+uint8_t ts_halves_level(uint8_t source);
+
+static void press(int8_t slot, uint8_t position) {
+    int64_t now = k_uptime_get();
+
+    if (slot < 0) {
+        return;
+    }
+    raise_zmk_position_state_changed((struct zmk_position_state_changed){
+        .source = slot, .position = position, .state = true, .timestamp = now});
+    raise_zmk_position_state_changed((struct zmk_position_state_changed){
+        .source = slot, .position = position, .state = false, .timestamp = now});
+}
 
 /* Press/release modifier keys so the HID report changes like on the dongle. */
 static void set_mods(uint8_t want) {
@@ -95,6 +114,10 @@ static void tick(struct k_work *work) {
     raise_zmk_endpoint_changed((struct zmk_endpoint_changed){
         .endpoint = {.transport = st->usb ? ZMK_TRANSPORT_USB : ZMK_TRANSPORT_NONE}});
     set_mods(st->mods);
+    press(st->press_slot, st->press_pos);
+    printk("sim: step %u, left panel slot %u (%u%%), right panel %u%%\n",
+           (unsigned)(i % ARRAY_SIZE(script)), ts_halves_left_slot(),
+           ts_halves_level(ts_halves_left_slot()), ts_halves_level(1 - ts_halves_left_slot()));
 
     i++;
     k_work_schedule(&tick_work, K_SECONDS(2));

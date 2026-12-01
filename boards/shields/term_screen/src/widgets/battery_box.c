@@ -6,7 +6,9 @@
  * `NN%` in the text colour, red below 20. Disconnected (level 0, see
  * halves.h): red border and title, all-gray bar, red `--%`.
  *
- * Slot 0 is the left panel until side learning (SPEC D8, PLAN 4.1).
+ * Which slot is which side comes from halves.c (SPEC D8, PLAN 4.1): it
+ * changes on the first key press after a half connects, so key presses
+ * redraw the panels too, but only when something changed.
  */
 #include <zephyr/kernel.h>
 
@@ -17,6 +19,7 @@
 #include <zmk/display.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/position_state_changed.h>
 
 #include <term_screen/palette.h>
 
@@ -90,13 +93,20 @@ static struct battery_state get_state(const zmk_event_t *eh) {
     struct battery_state state;
 
     ts_halves_apply(eh);
-    for (int i = 0; i < SIDES; i++) {
-        state.level[i] = ts_halves_level(i);
-    }
+    state.level[0] = ts_halves_level(ts_halves_left_slot());
+    state.level[1] = ts_halves_level(ts_halves_right_slot());
     return state;
 }
 
 static void update_cb(struct battery_state state) {
+    static struct battery_state shown;
+    static bool drawn;
+
+    if (drawn && memcmp(&state, &shown, sizeof(state)) == 0) {
+        return; /* most key presses change nothing here */
+    }
+    shown = state;
+    drawn = true;
     for (int i = 0; i < SIDES; i++) {
         draw(&boxes[i], state.level[i]);
     }
@@ -104,6 +114,7 @@ static void update_cb(struct battery_state state) {
 
 ZMK_DISPLAY_WIDGET_LISTENER(widget_battery_box, struct battery_state, update_cb, get_state)
 ZMK_SUBSCRIPTION(widget_battery_box, zmk_peripheral_battery_state_changed);
+ZMK_SUBSCRIPTION(widget_battery_box, zmk_position_state_changed);
 
 static void create(struct battery_box *box, lv_obj_t *screen, int32_t x, const char *title) {
     const int32_t y = 112;
