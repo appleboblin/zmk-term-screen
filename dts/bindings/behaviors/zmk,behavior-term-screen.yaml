@@ -1,0 +1,8 @@
+# &dscr: screen controls for the term_screen dongle (SPEC §8.3).
+# Parameter: DSCR_TOG, DSCR_DN or DSCR_UP (dt-bindings/zmk/dscr.h).
+
+description: term_screen screen controls
+
+compatible: "zmk,behavior-term-screen"
+
+include: one_param.yaml

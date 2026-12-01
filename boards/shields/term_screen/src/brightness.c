@@ -6,6 +6,7 @@
 #include <zmk/event_manager.h>
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
+#include <term_screen/screen.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -460,6 +461,38 @@ static void decrease_brightness(void)
     }
 }
 
+// --- &dscr (SPEC §8.3, PLAN 5.1; include/term_screen/screen.h) ---
+
+void ts_screen_toggle(void)
+{
+    if (screen_on)
+    {
+        off_through_modifier = true; // a manual off: typing doesn't wake it
+        screen_set_on(false);
+    }
+    else
+    {
+        screen_set_on(true);
+    }
+}
+
+void ts_screen_brightness_step(int dir)
+{
+    if (dir > 0)
+    {
+        increase_brightness();
+    }
+    else if (dir < 0)
+    {
+        decrease_brightness();
+    }
+}
+
+uint8_t ts_screen_brightness_percent(void)
+{
+    return screen_on ? clamp_brightness(current_brightness + brightness_modifier) : 0;
+}
+
 #endif // CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL
 
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0 || CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL
@@ -468,42 +501,7 @@ static void decrease_brightness(void)
 
 static int key_listener(const zmk_event_t *eh)
 {
-    const struct zmk_keycode_state_changed *ev = as_zmk_keycode_state_changed(eh);
-    if (ev && ev->state)
-    { // Only on key down
-        LOG_DBG("Key pressed: keycode=%d", ev->keycode);
-
-#if CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL
-        if (ev->keycode == CONFIG_DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE)
-        {
-            LOG_INF("Brightness UP key recognized!");
-            increase_brightness();
-            return 0;
-        }
-        else if (ev->keycode == CONFIG_DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE)
-        {
-            LOG_INF("Brightness DOWN key recognized!");
-            decrease_brightness();
-            return 0;
-        }
-        else if (ev->keycode == CONFIG_DONGLE_SCREEN_TOGGLE_KEYCODE)
-        {
-            LOG_INF("Toggle screen key recognized!");
-            // Toggle screen on/off
-            if (screen_on)
-            {
-                off_through_modifier = true; // Track that the screen was turned off through the toggle key
-                screen_set_on(false);
-            }
-            else
-            {
-                screen_set_on(true);
-            }
-            return 0;
-        }
-
-#endif
-    }
+    /* Screen controls come from &dscr now (PLAN 5.1), not keycodes. */
 
 #if CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S > 0
     last_activity = k_uptime_get();

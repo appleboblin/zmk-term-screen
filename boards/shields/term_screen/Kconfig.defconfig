@@ -132,28 +132,12 @@ config DONGLE_SCREEN_DEFAULT_BRIGHTNESS
       It is defaulted to the maximum brightness but can be overridden.
 
 config DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL
-    bool "Control screen brightness via keyboard"
+    bool "Screen controls with &dscr"
     default y
     help
-      Allows controlling the screen brightness via keyboard (e.g. F23/F24).
-
-config DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE
-    int "Keycode for increasing screen brightness"
-    default 115  # KC_F24
-    help
-      Keycode that increases the screen brightness (default: F23).
-
-config DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE
-    int "Keycode for decreasing screen brightness"
-    default 114  # KC_F23
-    help
-      Keycode that decreases the screen brightness (default: F24).
-
-config DONGLE_SCREEN_TOGGLE_KEYCODE
-    int "Keycode for toggle screen off/on"
-    default 113  # KC_F22
-    help
-      Keycode that toggles the screen off and on (default: F22).
+      The &dscr behavior turns the screen off and on and steps its
+      brightness (SPEC §8.3). Replaces YADS's F22-F24 keycodes, which
+      also reached the computer (SPEC D7).
 
 config DONGLE_SCREEN_BRIGHTNESS_STEP
     int "Step for brightness adjustment with keyboard"
