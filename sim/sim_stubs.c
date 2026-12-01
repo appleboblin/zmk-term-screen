@@ -67,6 +67,8 @@ static const struct step script[] = {
     {1, 80, 91, true, MOD_LCTL | MOD_LALT | MOD_LSFT | MOD_LGUI, -1, 0}, /* QWERTY, all mods */
     {-1, 12, 91, true, 0, -1, 0},                 /* left low */
     {5, 12, 91, true, 0, -1, 0},                  /* NUMPAD with no key held: latched (peach + lock) */
+    {-1, 12, 91, true, 0, 0, 0},                  /* base; caps word key: prompt uppercase peach */
+    {-1, 12, 91, true, 0, 0, 0},                  /* caps word key again: back to normal */
 };
 
 /* From the shield's halves.c, to log what the battery panels show. */
