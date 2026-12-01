@@ -4,7 +4,7 @@ A fork of janpfischer/zmk-dongle-screen, reworked into a terminal-style dongle s
 
 The spec and plan live in zmk-config, not here: `docs/term-screen/SPEC.md` and `docs/term-screen/PLAN.md` (clone at `~/github/zmk-config`). Follow PLAN's "Rules for agents". Firmware and the simulator build from zmk-config (`just build xiao_ble`, `just sim`, with `TERM_SCREEN_DIR` pointing at this checkout).
 
-`README.md` is still upstream YADS's README; rewriting it is PLAN 6.3.
+`README.md` is the user-facing guide (PLAN 6.3); update it with any change to options, keymap settings or wiring. Its screenshots in `docs/screens/` come from the simulator.
 
 ## Git workflow
 

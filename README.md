@@ -1,282 +1,167 @@
-# ZMK Dongle Screen YADS (Yet another Dongle Screen)
+# zmk-term-screen
 
-This project provides a Zephyr module for a dongle display shield based on the ST7789V display and the Seeeduino XAIO BLE microcontroller and the LVGL graphics library.  
-The display can take advantage of a ambient light sensor to dim and brighten the display automatically.  
-It offers various widgets for current output, displaying layer, mod, WPM, and battery status, as well as brightness adjustments via keyboard, automatic dimming after inactivity, and a customizable status screen for ZMK-based keyboards.
+A terminal-style status screen for a ZMK dongle: a shell prompt, the active layer, both halves' batteries, held modifiers and a tmux-like bar, in the Catppuccin Macchiato colours.
 
-**This project is inspired by [prospector-zmk-module](https://github.com/carrefinho/prospector-zmk-module) and [zmk-dongle-display](https://github.com/englmaxi/zmk-dongle-display). Thanks for your awesome work!**
+It is a fork of [YADS (zmk-dongle-screen)](https://github.com/janpfischer/zmk-dongle-screen) by Jan Fischer, reworked into a new layout. The display driver, brightness and idle code come from YADS.
 
-## Note on current ZMK main branch
+| Normal | NUMPAD latched | Caps word |
+| --- | --- | --- |
+| ![Normal screen](docs/screens/normal.png) | ![NUMPAD latched](docs/screens/numpad-latched.png) | ![Caps word](docs/screens/caps-word.png) |
 
-As the ZMK main branch moved to Zephyr 4.1 the latest release of YADS is not compatible with that branch.
-If you want to build the main branch of ZMK please have a look at this [issue](https://github.com/janpfischer/zmk-dongle-screen/issues/29).
+_Screenshots from the desktop simulator (`sim/`), at 2×._
 
-In short you can use YADS already with Zephyr 4.1 if you are building with the YADS branch `upgrade-4.1`. Furthermore you'll have to adjust your `west.yaml` with the other references and change the board reference in the `build.yaml` to `xiao_ble//zmk` (if not using a nice!nano `nice_nano@2.0.0//zmk`).
+> **Status:** everything above is checked in the simulator. It hasn't run on the real screen yet; expect small changes (corner insets, brightness, the lock's position) once it has.
 
-## Demo
+## What it shows
 
-![Sample Screen of zmk-dongle-screen](/docs/images/screen.jpg)
+| Part | Shows |
+| --- | --- |
+| Prompt | `host ~ ❯ status`. The host is the keyboard's name (or your own); a user name can go in front. `❯` is green while both halves are connected, red otherwise. In caps word the line turns uppercase and peach. After a brightness change it reads `brightness NN%` for 1.5 s |
+| Layer | The highest active layer's name. Peach with a lock when a latching layer (e.g. a sticky or toggled numpad) is on with no key held. `OFFLINE` in red while neither half is connected |
+| Left / right | Each half's battery as `[#####-----] NN%`, green, yellow or red; red `--%` while that half is disconnected |
+| Mods | `sft ctl alt gui`, uppercase and pink while held |
+| Bar | The output in use (`usb` or `bleN`), red while nothing is connected to the computer; then the layers, the active one pink with `*` |
 
-<https://github.com/user-attachments/assets/86c33af6-d83e-4e2a-9766-fc8836e896f1>
+The screen learns which half is the left one from the first key press, so it doesn't matter which half paired first.
 
-### Brightness changes with ambient light sensor and screen toggle
+## Hardware
 
-<https://github.com/user-attachments/assets/3379f79c-af90-4763-8ba5-8a8f34fd66cf>
+- Seeed XIAO nRF52840 (`xiao_ble//zmk`) as the dongle.
+- Waveshare 1.69" LCD (27057), ST7789V2, 240 × 280, used in landscape. The touch controller isn't used.
 
-## Building a dongle
+| Screen | XIAO |
+| --- | --- |
+| SCK | D8 |
+| MOSI (DIN) | D10 |
+| CS | D9 |
+| DC | D7 |
+| RST | D3 |
+| BL | D6 (PWM) |
+| VCC, GND | 3V3, GND (the panel runs at 3.3 V; not yet checked on hardware) |
 
-To build a dongle yourself you can use the build guide by **carrefinho** ([prospector project](https://github.com/carrefinho/prospector)) based on the Seeed Studio XIAO nRF52840.
+The YADS overlay and wiring guide for a nice!nano are still here (`boards/shields/term_screen/boards/`, `docs/nice_nano_wire_guide.md`), but this fork only builds and checks the XIAO.
 
-nice!nano v2 supported. [Wiring guide](/docs/nice_nano_wire_guide.md).
+## Requirements
 
-This repository only contains a module and no build guides or suggestions.
+ZMK `main` on Zephyr 4.1 (the fork is based on YADS's `upgrade-4.1` branch). A dongle setup: a dongle shield that makes the board a split central with no keys of its own. [zmk-dual-mode](https://github.com/appleboblin/zmk-dual-mode)'s `dual_mode_dongle` is one; any other dongle shield works too.
 
-## Widgets Overview
+## Adding it to your config
 
-This module provides several widgets to visualize the current state of your ZMK-based keyboard:
+`config/west.yml`:
 
-- **Output Widget**  
-  Indicates the current output state of the keyboard (USB or BLE profiles). The currently used interface (USB or BLE) is indicated with an arrow.
-  - **USB:**
-    - **White:** USB HID is ready and active (dongle is connected to a computer and working as a keyboard).
-    - **Red:** USB HID is not ready (dongle is powered, e.g. via wall plug or power bank, but not connected to a computer).
-  - **BLE:**  
-    For the currently selected Bluetooth profile (the number is shown in the next line):
-    - **Green:** Connected (active BLE connection established)
-    - **Blue:** Bonded (device is paired, but not currently connected)
-    - **White:** Profile is free (no device paired or connected for this profile)
+```yaml
+manifest:
+  remotes:
+    - name: appleboblin
+      url-base: https://github.com/appleboblin
+  projects:
+    - name: zmk-term-screen
+      remote: appleboblin
+      revision: main   # or a commit
+```
 
-- **Layer Widget**  
-  Displays the currently active keyboard layer. Useful for quickly identifying which layer is active.
-
-- **Mod Widget**  
-  Shows the status of modifier keys (e.g., Shift, Ctrl, Alt, GUI). Indicates which modifiers are currently pressed.
-
-- **WPM Widget**  
-  Displays the current words per minute (WPM) typing speed in real time.
-
-- **Battery Widget**  
-  Shows the battery level of the dongle and/or the keyboard, if supported.
-
-## General Features
-
-- **Custom Status Screen**  
-  Combine and arrange widgets as you like for a fully customizable status display. (Code changes and recompiling are needed for this.)
-
-- **Deactivate Screen Modules via configuration**  
-  If you don't need a specific module to be shown (like WPM) you can simple disable them via configuration. No code changes are needed for this.
-
-- **Ambient light sensor adjustment**
-  This module supports ambient light sensors. Tested is the `Adafruit APDS9960` sensor.  
-  Using the sensor allows to adjust the lightning to the ambient light level. This can be modified by the `Brightness Control` keys to apply a positive or negative modifier.  
-  If you want to use this feature you'll have to enable it via configuration. Please refer to the configuration overview below.
-
-- **Toggle the display via Keyboard**  
-  Toggle the display off and on via keyboard shortcut. By default F22 is mapped to this. You'll just have to assign this in your keyboard keymap.  
-  When the display is turned off via toggle and the idle timeout is reached the display will turn on once a new activity is recognized.
-
-- **Brightness Control**  
-  Adjust the display brightness via keyboard shortcuts. By default, F23 and F24 are mapped to this. You'll just have to assign this in your keyboard keymap.
-
-- **Configurable Display Orientation**  
-  Set the screen orientation to match your keyboard or desk setup (horizontal or vertical). Additionally, the screen can be flipped to match the orientation of the display in your casing.
-
-- **Idle Timeout**  
-  Automatically turns off or dims the display after a configurable period of inactivity (no keystrokes). It automatically turns on when the first keystroke is detected again.  
-  The idle timeout can be set in seconds. If set to `0`, the display will never dim or turn off automatically.  
-  When the idle timeout is reached, the display brightness will be set to 0.  
-  When activity resumes, the brightness will be restored to the last value (up to `DONGLE_SCREEN_MAX_BRIGHTNESS`).  
-
-## Installation
-
-**ZMK version compatability**
-YADS needs ZMK version `0.3.0` to be build.
-Currently the main branch of YADS does not support ZMK `main` branch as this was already upgraded to Zephyr 4.1. However there is already a branch which supports the new ZMK Zephyr 4.1 version and therefore the current main branch.
-To follow the development please refer to: <https://github.com/janpfischer/zmk-dongle-screen/issues/29>
-
-1. This guide assumes that you have already implemented a basic dongle setup as described [here](https://zmk.dev/docs/development/hardware-integration/dongle).
-2. Once this is done, add this repository to your `west.yaml`.  
-   Example:
-
-   ```yaml
-   manifest:
-     remotes:
-       - name: zmkfirmware
-         url-base: https://github.com/zmkfirmware
-       - name: janpfischer
-         url-base: https://github.com/janpfischer
-     projects:
-       - name: zmk
-         remote: zmkfirmware
-         revision: 0.3.0 # or main if newer than 0.3.0
-         import: app/west.yml
-       - name: zmk-dongle-screen
-         remote: janpfischer
-         revision: main
-     self:
-       path: config
-   ```
-
-   Note: If you want to pin the release of `zmk-dongle-screen` or `zmk` in general you can update the `revision` to use a tag or commit SHA.
-  
-   Example for using `zmk-dongle-screen` version 0.0.1:
-
-   ```yaml
-   - name: zmk-dongle-screen
-     remote: janpfischer
-     revision: 0.0.1
-   ```
-
-3. The shield must be included in your build configuration for the dongle you set up in step 1.  
-   Example `build.yaml` snippet:
-
-   ```yaml
-   include:
-     - board: seeeduino_xiao_ble
-       shield: [YOUR_CONFIGURED_DONGLE] dongle_screen
-       #cmake-args: -DCONFIG_LOG_PROCESS_THREAD_STARTUP_DELAY_MS=8000 #optional if logging is enabled
-       #snippet: zmk-usb-logging #only enable for debugging
-       artifact-name: dongle-screen
-   ```
-
-4. Keyboard splits must be configured as peripherals.  
-   Example `build.yaml` snippet:
-
-   ```yaml
-   include:
-     - board: seeeduino_xiao_ble
-       shield: split_left
-       cmake-args: -DCONFIG_ZMK_SPLIT=y -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n
-       artifact-name: split-dongle-left
-     - board: seeeduino_xiao_ble
-       shield: split_right
-       cmake-args: -DCONFIG_ZMK_SPLIT=y -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n
-       artifact-name: split-dongle-right
-   ```
-
-5. Adjust the desired configuration options in your `[YOUR_CONFIGURED_DONGLE].conf` (see table below).
-
-### Configuration sample
-
-A sample `build.yaml` based on `seeeduino_xiao_ble` boards for the keyboard and the dongle including a `settings_reset` firmware could look like this:
+`build.yaml`, with your dongle shield in front of `term_screen`:
 
 ```yaml
 include:
-  - board: seeeduino_xiao_ble
-    shield: totem_left
-    cmake-args: -DCONFIG_ZMK_SPLIT=y -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n
-    artifact-name: totem-dongle-left
-  - board: seeeduino_xiao_ble
-    shield: totem_right
-    cmake-args: -DCONFIG_ZMK_SPLIT=y -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n
-    artifact-name: totem-dongle-right
-  - board: seeeduino_xiao_ble
-    shield: totem_dongle dongle_screen
-    cmake-args: -DCONFIG_LOG_PROCESS_THREAD_STARTUP_DELAY_MS=8000
-    snippet: zmk-usb-logging
-    artifact-name: totem-dongle-screen
-  - board: seeeduino_xiao_ble
-    shield: settings_reset
-    artifact-name: totem-settings-reset
+  - board: xiao_ble//zmk
+    shield: dual_mode_dongle term_screen
 ```
 
-## Configuration Options
+Every image that compiles your keymap gets the module, but only a build with the `term_screen` shield draws anything.
 
-| Name                                                           | Type | Default                        | Description                                                                                                                                                                                                                                  |
-| -------------------------------------------------------------- | ---- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CONFIG_DONGLE_SCREEN_HORIZONTAL`                              | bool | y                              | Orientation of the screen. By default, it is horizontal (laying on the side).                                                                                                                                                                |
-| `CONFIG_DONGLE_SCREEN_FLIPPED`                                 | bool | n                              | Should the screen orientation be flipped in horizontal or vertical orientation?                                                                                                                                                              |
-| `CONFIG_DONGLE_SCREEN_SYSTEM_ICON`                             | int  | 0                              | The icon to display when the 'LGUI'/'RGUI' is pressed. (0: macOS, 1: Linux, 2: Windows)                                                                                                                                                      |
-| `CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT`                           | bool | n                              | If enabled, the ambient light sensor will be used to automatically adjust screen brightness.                                                                                                                                                 |
-| `CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT_EVALUATION_INTERVAL_MS`    | int  | 1000                           | The interval how often the ambient light level should be evaluated.                                                                                                                                                                          |
-| `CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT_MIN_RAW_VALUE`             | int  | 0                              | Depending on the position and if the sensor is behind transparent plastic or not the sensor readings can be vary. Behind plastic the default value is proven good. If your ambient light changes are not too reactive you might change this. |
-| `CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT_MAX_RAW_VALUE`             | int  | 100                            | Depending on the position and if the sensor is behind transparent plastic or not the sensor readings can be vary. Behind plastic the default value is proven good. If your ambient light changes are not too reactive you might change this. |
-| `CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S`                          | int  | 600                            | Screen idle timeout in seconds (0 = never off). Time in seconds after which the screen turns off when idle.                                                                                                                                  |
-| `CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS`                          | int  | 80                             | Maximum screen brightness (1-100). This is the brightness used when the dongle is powered on and the maximum used by the dimmer.                                                                                                             |
-| `CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS`                          | int  | 1                              | Minimum screen brightness (1-99). This is the brightness used as a minimum value for brightness adjustments with the modifier keys and the ambient light sensor.                                                                             |
-| `CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS`                      | int  | `DONGLE_SCREEN_MAX_BRIGHTNESS` | The initial brightness level for the screen backlight. This value is used at startup and when the screen is turned on. It is defaulted to the MAX brightness but can be overridden. Must be between MIN and MAX brightness values.           |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_MODIFIER`                     | int  | 0                              | The modifier to start the dongle with. Useful if you found a modifier comfortable for you. Espacially for ambient light. Otherwise no need to change.                                                                                        |
-| `CONFIG_DONGLE_SCREEN_TOGGLE_KEYCODE`                          | int  | 113                            | Keycode that toggles the screen off and on (default: F22).                                                                                                                                                                                   |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL`             | bool | y                              | Allows controlling the screen brightness via keyboard (e.g., F23/F24).                                                                                                                                                                       |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE`                   | int  | 115                            | Keycode for increasing screen brightness (default: F24).                                                                                                                                                                                     |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE`                 | int  | 114                            | Keycode for decreasing screen brightness (default: F23).                                                                                                                                                                                     |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP`                         | int  | 10                             | Step for brightness adjustment with keyboard. How much brightness (range MIN_BRIGHTNESS to MAX_BRIGHTNESS) should be applied per keystroke.                                                                                                  |
-| `CONFIG_DONGLE_SCREEN_WPM_ACTIVE`                              | bool | y                              | If the WPM Widget should be active or not.                                                                                                                                                                                                   |
-| `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE`                         | bool | y                              | If the Modifier Widget should be active or not.                                                                                                                                                                                              |
-| `CONFIG_DONGLE_SCREEN_LAYER_ACTIVE`                            | bool | y                              | If the Layer Widget should be active or not.                                                                                                                                                                                                 |
-| `CONFIG_DONGLE_SCREEN_OUTPUT_ACTIVE`                           | bool | y                              | If the Output Widget should be active or not.                                                                                                                                                                                                |
-| `CONFIG_DONGLE_SCREEN_BATTERY_ACTIVE`                          | bool | y                              | If the Battery Widget should be active or not.                                                                                                                                                                                               |
-| `CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT_TEST`                      | bool | n                              | If enabled, the ambient light sensor will be mocked to adjust screen brightness.                                                                                                                                                             |
+## Keymap settings
 
-## Example Configuration (`prj.conf`)
+All optional. Put them in your keymap (e.g. `corne.keymap`); only the screen dongle reads them.
 
-```conf
-CONFIG_DONGLE_SCREEN_HORIZONTAL=y
-CONFIG_DONGLE_SCREEN_FLIPPED=n
-CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT=y
-CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S=300
-CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS=90
-CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS=10
-CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS=30
-CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL=y
-CONFIG_DONGLE_SCREEN_BRIGHTNESS_UP_KEYCODE=115
-CONFIG_DONGLE_SCREEN_BRIGHTNESS_DOWN_KEYCODE=114
-CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP=5
+### Bottom bar
+
+Without settings, every layer gets a slot labelled with the shortest start of its name that tells it apart from the others (`gra qwe numr nav fun nump sys`), shown while it fits; the rest appear only while active. To choose the slots and labels yourself:
+
+```dts
+/ {
+    term_screen_config: term_screen_config {
+        compatible = "zmk,term-screen";
+        bar {
+            base   { layers = <QWERT GRAPHITE>; labels = "qwt", "gph"; };
+            numrow { layers = <NUMROW>; labels = "nr"; };
+            nav    { layers = <NAV>;    labels = "nav"; };
+            fn     { layers = <FN>;     labels = "fn"; };
+            numpad { layers = <NUMPAD>; labels = "pad"; only-while-active; latch; };
+            sys    { layers = <SYS>;    labels = "sys"; only-while-active; };
+        };
+    };
+};
 ```
 
-## Pairing
+- Slots appear in the order listed. Use your keymap's layer macros, so reordering layers can't break the bar.
+- A slot with several layers shows the label of the first active one (here `qwt` while QWERTY is on, else `gph`).
+- `only-while-active` hides a slot while none of its layers is on.
+- `latch` gives that layer the latched look (peach, lock, no `*`) while it's on with no key held.
+- Labels are at most 6 characters. A longer label, or a layer number past your keymap's last layer, fails the build with a message.
 
-The battery widget assigns the battery indicators from left to right, based on the sequence in which the keyboard halves are paired to the dongle.
+### Left half's keys
 
-For split keyboards, it is essential to pair the left half first after flashing the dongle, followed by the right half. This ensures the correct mapping of battery status indicators and avoids swapped displays in the widget.
+The screen decides which keys are on the left half from your keyboard's physical layout (left of its middle). That gives the right answer for every split layout ZMK ships (Corne, Lily58, Sofle, Ferris, Jian, …). If it ever guesses wrong, list the left half's key positions:
 
-The recommended procedure is as follows:
-
-1. Switch off both keyboard halves.
-2. Flash the dongle
-3. Disconnect the dongle
-4. Flash the left half
-5. Flash the right half
-6. Reconnect the dongle
-7. Switch on the left half and wait until the battery indicator appears on the dongle
-8. Switch on the right half
-
-### Reset Dongle
-
-If the dongle has already been paired with both keyboard halves and the battery widget displays swapped indicators (i.e., the left battery indicator refers to the right keyboard half), a full reset of the dongle is required.
-
-To achieve this, an appropriate configuration for the specific microcontroller must be added to the `build.yaml` in order to generate a `settings_reset-[microcontroller-name]-zmk.uf2` image. This image enables the complete removal of all stored pairing data from the dongle.
-
-```yaml
-  include:
-...
-  - board: seeeduino_xiao_ble
-    shield: settings_reset
-
-  - board: nice_nano_v2
-    shield: settings_reset
-...
+```dts
+term_screen_config: term_screen_config {
+    compatible = "zmk,term-screen";
+    left-positions = <0 1 2 3 4 5 12 13 14 15 16 17 24 25 26 27 28 29 36 37 38>;
+};
 ```
 
-After flashing the reset file, the pairing process should be repeated in the sequence described above to ensure correct mapping of the battery indicators.
+### Screen keys (`&dscr`)
 
-## Development
+```dts
+#include <behaviors/dscr.dtsi>
 
-If you want to develop new features or change the layout of the screen you'll have to clone this repo and build it on your own.  
-Refer to the [ZMK Local toolchain](https://zmk.dev/docs/development/local-toolchain/build-flash) documentation for this.
-
-A command for building locally _can_ look something like this:
-
-```
-west build -p -s /workspaces/zmk/app -d "/workspaces/zmk-build-output/totem_dongle" -b "seeeduino_xiao_ble" -S zmk-usb-logging -- -DZMK_CONFIG=/workspaces/zmk-config/config -DSHIELD="totem_dongle dongle_screen" -DZMK_EXTRA_MODULES=/workspaces/zmk-modules/zmk-dongle-screen/
+// in a layer:
+&dscr DSCR_TOG   // screen off / on; a screen turned off this way stays off while you type
+&dscr DSCR_DN    // brightness down one step
+&dscr DSCR_UP    // brightness up one step
 ```
 
-_Note: a matching entry for `-DSHIELD` must already be present in your `build.yaml` in your configuration, which is given as the `-DZMK_CONFIG` argument._
+They run on the dongle wherever the key is, and nothing reaches the computer. On any image without the screen they do nothing.
+
+## Options (`.conf`)
+
+| Option | Default | |
+| --- | --- | --- |
+| `CONFIG_TERM_SCREEN_PROMPT_USER` | `""` | User shown before the host (`user@host`) |
+| `CONFIG_TERM_SCREEN_PROMPT_SHOW_HOST` | `y` | Show the host |
+| `CONFIG_TERM_SCREEN_PROMPT_HOST` | `""` | Host text; empty = `CONFIG_ZMK_KEYBOARD_NAME`, lowercased, spaces as `-`. User + host over 16 characters are cut with `…` and the build warns |
+| `CONFIG_TERM_SCREEN_SHOW_LOWER_LAYERS` | `n` | Show active layers below the highest in the text colour instead of gray |
+| `CONFIG_DONGLE_SCREEN_IDLE_TIMEOUT_S` | `600` | Screen off after this many seconds without a key; 0 = never |
+| `CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS` | `80` | Brightness limits and start value, in % |
+| `CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS` | `1` | |
+| `CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS` | max | |
+| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP` | `10` | Step for `&dscr DSCR_DN` / `DSCR_UP` |
+| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL` | `y` | `&dscr` works |
+| `CONFIG_DONGLE_SCREEN_FLIPPED` | `n` | Flip the picture, for a screen mounted the other way up |
+
+YADS's ambient light sensor options are still there (`CONFIG_DONGLE_SCREEN_AMBIENT_LIGHT`, off), untested in this fork. LVGL's heap is 24 KiB (`CONFIG_LV_Z_MEM_POOL_SIZE`); the XIAO uses about 89 % of its RAM.
+
+## Notes
+
+- **Caps word:** ZMK raises no event for it, so the screen reads caps word's internal state. That struct can change between ZMK versions; check `boards/shields/term_screen/src/widgets/prompt.c` when moving to a newer ZMK.
+- **Pairing:** any order. Before the first key press the first-paired half counts as left; after it the sides are right.
+- **Resetting the dongle:** flash `settings_reset` for the XIAO, then pair the halves again.
+
+## Simulator
+
+`sim/` runs the screen on your desktop in an SDL window, with scripted fake data (layers, batteries, disconnects, key presses), so layout changes can be checked without hardware. See [`sim/README.md`](sim/README.md).
+
+## Fonts
+
+MesloLGS Nerd Font, generated in four sizes by `scripts/gen_fonts.sh` with `lv_font_conv`; re-running it reproduces the committed files. Licences are in `boards/shields/term_screen/src/fonts/`.
+
+## Credits
+
+- [YADS](https://github.com/janpfischer/zmk-dongle-screen) by Jan Fischer, which this is a fork of, itself inspired by [prospector-zmk-module](https://github.com/carrefinho/prospector-zmk-module) and [zmk-dongle-display](https://github.com/englmaxi/zmk-dongle-display).
+- [Catppuccin](https://github.com/catppuccin/catppuccin) Macchiato colours.
+- [Meslo LG](https://github.com/andreberg/Meslo-Font) and [Nerd Fonts](https://www.nerdfonts.com/), with the lock from Font Awesome.
 
 ## License
 
-MIT License
-
----
-
-_This project is part of the ZMK community and licensed under the MIT License._
+MIT, as YADS (see `LICENSE`). Font licences in `boards/shields/term_screen/src/fonts/`.
