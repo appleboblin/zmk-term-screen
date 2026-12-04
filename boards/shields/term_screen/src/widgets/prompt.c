@@ -256,7 +256,7 @@ void ts_prompt_init(lv_obj_t *screen) {
         cut(host, sizeof(host), full_host, PROMPT_NAME_MAX - user_len);
     }
 
-    prompt = ts_text(screen, 20, 13, &meslo_14);
+    prompt = ts_text(screen, TS_TEXT_X, 20, &meslo_14);
     for (int i = 0; i < P_COUNT; i++) {
         ts_run(prompt, "", TS_TEXT);
     }

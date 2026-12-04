@@ -28,11 +28,13 @@
 #include "fonts.h"
 #include "widgets.h"
 
-/* Longest name that fits the box at 40 px (24 px per character, 264 px). */
-#define LAYER_NAME_MAX 11
+/* Longest name that fits the box at 40 px (24 px per character, 240 px). */
+#define LAYER_NAME_MAX 10
 
-#define BOX_MID 140   /* panel 6..274 */
-#define NAME_Y 67     /* capitals' centre */
+#define BOX_MID (TS_PANEL_X + TS_PANEL_W / 2)
+#define BOX_Y 38
+#define BOX_H 56
+#define NAME_Y 68     /* capitals' centre */
 #define LOCK_GAP 8    /* between name and lock */
 #define LOCK_DY 0     /* vertical nudge for the lock, tune on hardware */
 
@@ -119,10 +121,10 @@ ZMK_SUBSCRIPTION(widget_layer_box, zmk_peripheral_battery_state_changed);
 ZMK_SUBSCRIPTION(widget_layer_box, zmk_position_state_changed);
 
 void ts_layer_box_init(lv_obj_t *screen) {
-    ts_panel_init(&panel, screen, 6, 32, 268, 70, "layer");
+    ts_panel_init(&panel, screen, TS_PANEL_X, BOX_Y, TS_PANEL_W, BOX_H, "layer");
 
-    /* Centred on x = 140 (SPEC §6: panel 6..274). */
-    name_text = ts_text_box(screen, 6, 268, NAME_Y, &meslo_40, LV_TEXT_ALIGN_CENTER);
+    name_text =
+        ts_text_box(screen, TS_PANEL_X, TS_PANEL_W, NAME_Y, &meslo_40, LV_TEXT_ALIGN_CENTER);
     ts_run(name_text, "", TS_PINK);
     latch_name = ts_text(screen, 0, NAME_Y, &meslo_40);
     ts_run(latch_name, "", TS_PEACH);

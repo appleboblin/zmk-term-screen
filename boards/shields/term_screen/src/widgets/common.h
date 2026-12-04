@@ -36,6 +36,14 @@ void ts_text_refresh(lv_obj_t *text);
 lv_obj_t *ts_rect(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h, lv_color_t color);
 
 /*
+ * The panel's corners are rounded by about 41 px (SPEC §3), so text in the top
+ * and bottom rows starts at TS_TEXT_X, which also lines up with panel titles.
+ */
+#define TS_PANEL_X 10
+#define TS_PANEL_W 260
+#define TS_TEXT_X (TS_PANEL_X + 12)
+
+/*
  * A bordered panel (1 px border, 3 px radius) with its title on the top
  * border at x + 12, on a base-coloured patch (SPEC §6). The title is a
  * child of `parent`, so it isn't clipped by the panel.
