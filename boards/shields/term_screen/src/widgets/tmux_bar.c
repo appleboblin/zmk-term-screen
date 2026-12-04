@@ -97,7 +97,7 @@ static void slots_init(void) {}
 
 #define SLOT_COUNT ZMK_KEYMAP_LAYERS_LEN
 #define LABEL_MIN 3
-#define BAR_CHARS 27 /* 192 px of bar at 7 px per character (SPEC §6 W6) */
+#define BAR_CHARS 24 /* 168 px of bar at 7 px per character (SPEC §6 W6) */
 
 static uint8_t auto_layers[SLOT_COUNT];
 static char auto_text[SLOT_COUNT][LABEL_MAX + 1];
@@ -307,21 +307,22 @@ ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(widget_tmux_bar, zmk_ble_active_profile_changed);
 #endif
 
-#define BAR_MID 218 /* centre of the badge and the layer list */
-#define BADGE_W 40
+#define BAR_MID 219 /* centre of the badge and the layer list */
+#define BADGE_X (TS_TEXT_X + 4)
+#define BADGE_W 56
 
 void ts_tmux_bar_init(lv_obj_t *screen) {
     /* The bar runs to the bottom edge; its contents stay clear of the corners. */
     ts_rect(screen, 0, 206, 280, 34, TS_CRUST);
-    badge_bg = ts_rect(screen, TS_TEXT_X, BAR_MID - 8, BADGE_W, 16, TS_PINK);
+    badge_bg = ts_rect(screen, BADGE_X, BAR_MID - 10, BADGE_W, 20, TS_PINK);
     lv_obj_set_style_radius(badge_bg, 3, LV_PART_MAIN);
 
     badge_text =
-        ts_text_box(screen, TS_TEXT_X, BADGE_W, BAR_MID, &meslo_bold_12, LV_TEXT_ALIGN_CENTER);
+        ts_text_box(screen, BADGE_X, BADGE_W, BAR_MID, &meslo_bold_18, LV_TEXT_ALIGN_CENTER);
     ts_run(badge_text, "", TS_BASE);
 
     slots_init();
-    layer_text = ts_text(screen, TS_TEXT_X + BADGE_W + 8, BAR_MID, &meslo_12);
+    layer_text = ts_text(screen, BADGE_X + BADGE_W + 10, BAR_MID, &meslo_12);
     for (int i = 0; i < SLOT_COUNT; i++) {
         ts_run(layer_text, "", TS_OVERLAY0);
     }

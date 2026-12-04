@@ -36,4 +36,5 @@ gen() {
 gen meslo_14 14 "$regular" --range "$ascii,$prompt"
 gen meslo_12 12 "$regular" --range "$ascii,$bar,$lock"
 gen meslo_40 40 "$regular" --range "0x41-0x5A,0x30-0x39,$lock"
-gen meslo_bold_12 12 "$bold" --symbols "belsu0123456789"
+gen meslo_26 26 "$regular" --range "0x41-0x5A,0x61-0x7A,0x30" --symbols " []#-"
+gen meslo_bold_18 18 "$bold" --symbols "belsu0123456789"

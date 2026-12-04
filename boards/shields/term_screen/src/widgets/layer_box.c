@@ -33,8 +33,8 @@
 
 #define BOX_MID (TS_PANEL_X + TS_PANEL_W / 2)
 #define BOX_Y 38
-#define BOX_H 62
-#define NAME_Y 71     /* capitals' centre */
+#define BOX_H 56
+#define NAME_Y 68     /* capitals' centre */
 #define LOCK_GAP 8    /* between name and lock */
 #define LOCK_DY 0     /* vertical nudge for the lock, tune on hardware */
 
