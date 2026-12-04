@@ -68,10 +68,10 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_mods_box, struct mods_box_state, update_cb, g
 ZMK_SUBSCRIPTION(widget_mods_box, zmk_keycode_state_changed);
 
 void ts_mods_box_init(lv_obj_t *screen) {
-    ts_panel_init(&panel, screen, 6, 174, 268, 30, "mods");
+    ts_panel_init(&panel, screen, TS_PANEL_X, 170, TS_PANEL_W, 28, "mods");
     ts_panel_set_color(&panel, TS_SURFACE1, TS_SUBTEXT1);
 
-    mods_text = ts_text(screen, 14, 190, &meslo_14);
+    mods_text = ts_text(screen, TS_PANEL_X + 8, 185, &meslo_14);
     for (size_t i = 0; i < ARRAY_SIZE(mods); i++) {
         if (i > 0) {
             ts_run(mods_text, " ", TS_OVERLAY0);

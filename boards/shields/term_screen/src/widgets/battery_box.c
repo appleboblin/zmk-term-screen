@@ -133,8 +133,10 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_battery_box, struct battery_state, update_cb,
 ZMK_SUBSCRIPTION(widget_battery_box, zmk_peripheral_battery_state_changed);
 ZMK_SUBSCRIPTION(widget_battery_box, zmk_position_state_changed);
 
-#define BOX_Y 112
-#define BOX_H 52
+#define BOX_Y 110
+#define BOX_H 50
+#define BOX_GAP 6
+#define BOX_W ((TS_PANEL_W - BOX_GAP) / 2) /* left and right panels */
 
 static void create_bar(struct battery_box *box) {
     for (int i = BAR_OPEN; i <= BAR_CLOSE; i++) {
@@ -145,9 +147,10 @@ static void create_bar(struct battery_box *box) {
 #if SIDES == 1
 /* One full-width panel, bar and percentage on one line, centred. */
 static void create(struct battery_box *box, lv_obj_t *screen) {
-    ts_panel_init(&box->panel, screen, 6, BOX_Y, 268, BOX_H, "battery");
+    ts_panel_init(&box->panel, screen, TS_PANEL_X, BOX_Y, TS_PANEL_W, BOX_H, "battery");
 
-    box->bar = ts_text_box(screen, 6, 268, BOX_Y + 29, &meslo_14, LV_TEXT_ALIGN_CENTER);
+    box->bar = ts_text_box(screen, TS_PANEL_X, TS_PANEL_W, BOX_Y + 28, &meslo_14,
+                           LV_TEXT_ALIGN_CENTER);
     create_bar(box);
     ts_run(box->bar, "", TS_TEXT);
     box->pct = box->bar;
@@ -161,18 +164,18 @@ void ts_battery_box_init(lv_obj_t *screen) {
 }
 #else
 static void create(struct battery_box *box, lv_obj_t *screen, int32_t x, const char *title) {
-    ts_panel_init(&box->panel, screen, x, BOX_Y, 131, BOX_H, title);
+    ts_panel_init(&box->panel, screen, x, BOX_Y, BOX_W, BOX_H, title);
 
-    box->bar = ts_text(screen, x + 8, BOX_Y + 21, &meslo_14);
+    box->bar = ts_text(screen, x + 8, BOX_Y + 20, &meslo_14);
     create_bar(box);
-    box->pct = ts_text(screen, x + 8, BOX_Y + 38, &meslo_14);
+    box->pct = ts_text(screen, x + 8, BOX_Y + 37, &meslo_14);
     ts_run(box->pct, "", TS_TEXT);
     box->pct_span = 0;
 }
 
 void ts_battery_box_init(lv_obj_t *screen) {
-    create(&boxes[0], screen, 6, "left");
-    create(&boxes[1], screen, 143, "right");
+    create(&boxes[0], screen, TS_PANEL_X, "left");
+    create(&boxes[1], screen, TS_PANEL_X + BOX_W + BOX_GAP, "right");
 
     widget_battery_box_init();
 }

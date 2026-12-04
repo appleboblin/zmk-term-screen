@@ -10,7 +10,7 @@ It is a fork of [YADS (zmk-dongle-screen)](https://github.com/janpfischer/zmk-do
 
 _Screenshots from the desktop simulator (`sim/`), at 2×._
 
-> **Status:** everything above is checked in the simulator. It hasn't run on the real screen yet; expect small changes (corner insets, brightness, the lock's position) once it has.
+> **Status:** everything above is checked in the simulator. It hasn't run on the real screen yet; expect small changes (brightness, the lock's position) once it has.
 
 ## What it shows
 
