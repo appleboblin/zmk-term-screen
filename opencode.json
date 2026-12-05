@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "zmk-config": {
+      "path": "~/github/zmk-config",
+      "description": "Owner's Corne config: builds all firmware and pins every module in config/west.yml"
+    },
+    "zmk-dual-mode": {
+      "path": "~/github/zmk-dual-mode",
+      "description": "Dongle/standalone switching module; has its own PLAN and SPEC"
+    },
+    "nice-view-art": {
+      "path": "~/github/nice-view-custom",
+      "description": "nice!view screens on both halves (GitHub: appleboblin/nice-view-art)"
+    },
+    "term-screen-case": {
+      "path": "~/github/term-screen-case",
+      "description": "3D-printed retro monitor case for the XIAO dongle"
+    },
+    "notes": {
+      "path": "~/github/notes",
+      "description": "Owner's SilverBullet notes"
+    }
+  }
+}
