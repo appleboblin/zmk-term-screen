@@ -21,7 +21,7 @@ These repos are cloned next to this one under `~/github`:
 - Never commit or push to `main`. Every change goes through a pull request.
 - One PR per PLAN item (or per standalone fix). Work on a branch such as `term-screen/4.1-side-learning`.
 - Open PRs against this fork, not upstream: `gh pr create --repo appleboblin/zmk-term-screen --base main`. This repo is a fork, so `gh` may pick `janpfischer/zmk-dongle-screen` by default.
-- Every commit must build.
+- Every commit must build. A commit that only changes Markdown files or `opencode.json` needs no build.
 - Never run force pushes or history rewrites (`reset --hard`, `rebase`, `commit --amend`, `filter-*`), or commands that throw away uncommitted work (`clean -f`, `checkout -f`/`--`, `restore`). Print the exact command for the owner to run and say why it's needed.
 
 ## Commit and PR style
