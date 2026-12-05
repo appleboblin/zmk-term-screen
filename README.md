@@ -102,7 +102,7 @@ Without settings, every layer gets a slot labelled with the shortest start of it
 - A slot with several layers shows the label of the first active one (here `qwt` while QWERTY is on, else `gph`).
 - `only-while-active` hides a slot while none of its layers is on.
 - `latch` gives that layer the latched look (peach, lock, no `*`) while it's on with no key held.
-- Labels are at most 6 characters. A longer label, or a layer number past your keymap's last layer, fails the build with a message.
+- Labels are at most 6 characters. A longer label, or a layer number past your keymap's last layer, fails the build with a message. If all the slots together would run past the screen edge, the screen logs a warning at boot and clips the end.
 
 ### Left half's keys
 

@@ -23,6 +23,7 @@
  * and no `*`. ts_bar_latched() tells the layer box the same.
  */
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 
 #include <ctype.h>
 #include <stdio.h>
@@ -47,6 +48,8 @@
 #include "fonts.h"
 #include "widgets.h"
 
+LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+
 struct slot {
     const uint8_t *layers;
     const char *const *labels;
@@ -56,6 +59,7 @@ struct slot {
 };
 
 #define LABEL_MAX 6
+#define BAR_CHARS 24 /* 168 px of bar at 7 px per character (SPEC §6 W6) */
 #define SLOT_TEXT (1 + LABEL_MAX + 1 + sizeof(TS_GLYPH_LOCK)) /* " label" + " lock" or "*", NUL */
 
 #define TS_CONFIG DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_term_screen)
@@ -91,13 +95,33 @@ static const struct slot slots[] = {DT_FOREACH_CHILD(BAR_NODE, SLOT_ENTRY)};
 
 #define SLOT_COUNT ARRAY_SIZE(slots)
 
-static void slots_init(void) {}
+/* Warn at boot if the configured slots can need more than the bar holds.
+   A latch adds " lock", so use two spare characters. */
+static void slots_init(void) {
+    size_t worst = 0;
+
+    for (size_t i = 0; i < SLOT_COUNT; i++) {
+        size_t longest = 0;
+
+        for (int j = 0; j < slots[i].len; j++) {
+            size_t len = strlen(slots[i].labels[j]);
+
+            if (len > longest) {
+                longest = len;
+            }
+        }
+        worst += (i ? 1 : 0) + longest;
+    }
+    if (worst + 2 > BAR_CHARS) {
+        LOG_WRN("term-screen bar: slots can need %u characters; %u fit, so the end may clip",
+                (unsigned)worst + 2, (unsigned)BAR_CHARS);
+    }
+}
 
 #else /* no bar node: one slot per layer */
 
 #define SLOT_COUNT ZMK_KEYMAP_LAYERS_LEN
 #define LABEL_MIN 3
-#define BAR_CHARS 24 /* 168 px of bar at 7 px per character (SPEC §6 W6) */
 
 static uint8_t auto_layers[SLOT_COUNT];
 static char auto_text[SLOT_COUNT][LABEL_MAX + 1];
