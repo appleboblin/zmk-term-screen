@@ -142,6 +142,7 @@ config DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL
 config DONGLE_SCREEN_BRIGHTNESS_STEP
     int "Step for brightness adjustment with keyboard"
     default 10
+    range 1 99
     help
       How much brightness steps (range MIN_BRIGHTNESS to MAX_BRIGHTNESS) should be applied per keystroke
 
