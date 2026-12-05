@@ -48,6 +48,7 @@
 
 #define PROMPT_NAME_MAX 16 /* user + host, characters (SPEC §7.1) */
 #define ELLIPSIS "\xE2\x80\xA6" /* … U+2026 */
+#define PROMPT_BYTES_MAX (PROMPT_NAME_MAX * 4 + sizeof(ELLIPSIS)) /* UTF-8 worst case */
 #define BLINK_MS 500
 
 /* Spans of the prompt, in order. */
@@ -65,7 +66,7 @@ static atomic_t feedback_pct = ATOMIC_INIT(-1); /* -1: no feedback showing */
 static void show_cmd(void);
 
 /* The line's text and colour, normal and in caps word, set up once. */
-#define TEXT_MAX (PROMPT_NAME_MAX + 4 + 8)
+#define TEXT_MAX PROMPT_BYTES_MAX
 static char normal_text[P_COUNT][TEXT_MAX], caps_text[P_COUNT][TEXT_MAX];
 static lv_color_t normal_color[P_COUNT];
 
@@ -107,18 +108,46 @@ static void upper(char *dst, const char *src) {
     dst[i] = '\0';
 }
 
+/* Bytes in the UTF-8 character starting with c (1 for an invalid lead). */
+static size_t utf8_char_bytes(unsigned char c) {
+    if ((c & 0x80) == 0) {
+        return 1;
+    }
+    if ((c & 0xE0) == 0xC0) {
+        return 2;
+    }
+    if ((c & 0xF0) == 0xE0) {
+        return 3;
+    }
+    if ((c & 0xF8) == 0xF0) {
+        return 4;
+    }
+    return 1;
+}
+
 /* Copy at most n characters of src, then … if it was longer. */
 static void cut(char *dst, size_t size, const char *src, size_t n) {
-    size_t len = strlen(src);
+    size_t count = chars(src);
+    size_t keep, bytes = 0, seen = 0;
 
-    if (len <= n) {
+    if (count <= n) {
         strncpy(dst, src, size - 1);
         dst[size - 1] = '\0';
         return;
     }
-    n = MIN(n - 1, size - sizeof(ELLIPSIS)); /* the … takes one character */
-    memcpy(dst, src, n);
-    memcpy(dst + n, ELLIPSIS, sizeof(ELLIPSIS));
+
+    keep = n > 0 ? n - 1 : 0; /* the … takes one character */
+    while (src[bytes] != '\0' && seen < keep) {
+        size_t step = utf8_char_bytes((unsigned char)src[bytes]);
+
+        if (bytes + step + sizeof(ELLIPSIS) > size) {
+            break;
+        }
+        bytes += step;
+        seen++;
+    }
+    memcpy(dst, src, bytes);
+    memcpy(dst + bytes, ELLIPSIS, sizeof(ELLIPSIS));
 }
 
 static void host_name(char *dst, size_t size) {
@@ -243,12 +272,12 @@ ZMK_SUBSCRIPTION(widget_prompt, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(widget_prompt, zmk_keycode_state_changed);
 
 void ts_prompt_init(lv_obj_t *screen) {
-    /* Room for 16 characters, a 3-byte …, and NUL. */
-    char user[PROMPT_NAME_MAX + 4], host[PROMPT_NAME_MAX + 4], full_host[64];
+    /* Room for 16 characters, a 3-byte … and NUL, even at 4 bytes each. */
+    char user[PROMPT_BYTES_MAX], host[PROMPT_BYTES_MAX], full_host[PROMPT_BYTES_MAX];
     size_t user_len;
 
     cut(user, sizeof(user), CONFIG_TERM_SCREEN_PROMPT_USER, PROMPT_NAME_MAX);
-    user_len = strlen(CONFIG_TERM_SCREEN_PROMPT_USER);
+    user_len = chars(CONFIG_TERM_SCREEN_PROMPT_USER);
     host_name(full_host, sizeof(full_host));
     if (user_len >= PROMPT_NAME_MAX) {
         host[0] = '\0'; /* the user alone fills the 16 characters */

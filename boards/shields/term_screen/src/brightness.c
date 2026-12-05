@@ -393,6 +393,15 @@ void screen_idle_thread(void)
             if (remaining <= 0)
             {
                 screen_set_on(false);
+                /*
+                 * A key press between reading last_activity and here found the
+                 * screen still on and did nothing, so check again: if the
+                 * clock moved, turn it back on instead of sleeping through it.
+                 */
+                if ((uint32_t)atomic_get(&last_activity) != last)
+                {
+                    screen_set_on(true);
+                }
                 // After turning off, sleep until next activity (key event will wake screen)
                 k_sem_take(&idle_wake, K_FOREVER);
             }
@@ -463,6 +472,20 @@ static void increase_brightness(void)
 static void decrease_brightness(void)
 {
     LOG_DBG("Current brightness: %d, current modifier: %d", current_brightness, brightness_modifier);
+
+    /*
+     * calculate_safe_modifier_change() stops at min_brightness, so at the
+     * minimum it returns 0 and the off branch below is never reached. Handle
+     * the last step here: one more press below the minimum turns the screen
+     * off, like DSCR_TOG (SPEC §8.3).
+     */
+    if (screen_on && !should_screen_turn_on(current_brightness, brightness_modifier))
+    {
+        LOG_INF("Brightness at the minimum, turning screen off");
+        off_through_modifier = true;
+        screen_set_on(false);
+        return;
+    }
 
     int8_t safe_decrease = calculate_safe_modifier_change(current_brightness, brightness_modifier, -CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP);
 
@@ -548,8 +571,9 @@ static int key_listener(const zmk_event_t *eh)
         k_sem_give(&idle_wake);
     }
 #else
-    // Without idle thread: just turn on screen
-    if (!screen_on)
+    // Without idle thread: turn on only a screen that wasn't turned off by
+    // the user (DSCR_TOG or DSCR_DN), as the idle branch does.
+    if (!screen_on && !off_through_modifier)
     {
         screen_set_on(true);
     }

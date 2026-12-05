@@ -73,6 +73,20 @@ static const struct step script[] = {
     {-1, 12, 91, true, 0, 0, 1},                  /* &dscr DSCR_TOG: screen on */
     {-1, 12, 91, true, 0, 1, 2},                  /* &dscr DSCR_DN (a right-half key): one step dimmer */
     {-1, 12, 91, true, 0, 1, 3},                  /* &dscr DSCR_UP (a right-half key): one step brighter */
+    /* DSCR_DN to the end: 70, 60, …, 10, 1, then off. */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 70 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 60 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 50 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 40 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 30 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 20 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 10 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 1 */
+    {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: off */
+    {-1, 12, 91, true, 0, 1, 3},                  /* DSCR_UP: on at 11 */
+    {-1, 12, 91, true, 0, 0, 1},                  /* DSCR_TOG: off */
+    {-1, 12, 91, true, 0, 0, 0},                  /* typing while off must stay off */
+    {-1, 12, 91, true, 0, 0, 1},                  /* DSCR_TOG: on */
 };
 
 /* From the shield's brightness.c (include/term_screen/screen.h). */
