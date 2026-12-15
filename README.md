@@ -31,17 +31,21 @@ The screen learns which half is the left one from the first key press, so it doe
 ## Hardware
 
 - Seeed XIAO nRF52840 (`xiao_ble//zmk`) as the dongle.
-- Waveshare 1.69" LCD (27057), ST7789V2, 240 × 280, used in landscape. The touch controller isn't used.
+- Waveshare 1.69inch LCD Module (24382), ST7789V2, 240 × 280, used in landscape. The touch version (27057) has the same screen pins; its touch wires stay unconnected.
+
+The wiring follows Seeed's diagram on its [1.69" LCD wiki page](https://wiki.seeedstudio.com/1-69inch_lcd_spi_display/):
 
 | Screen | XIAO |
 | --- | --- |
-| SCK | D8 |
-| MOSI (DIN) | D10 |
-| CS | D9 |
-| DC | D7 |
-| RST | D3 |
+| CLK (SCK) | D8 |
+| DIN (MOSI) | D10 |
+| CS | D1 |
+| DC | D3 |
+| RST | D0 |
 | BL | D6 (PWM) |
 | VCC, GND | 3V3, GND (the panel runs at 3.3 V; not yet checked on hardware) |
+
+Until Dec 14, 2026 CS, DC and RST were on D9, D7 and D3, as in YADS and the Prospector. A screen wired that way needs those three wires moved.
 
 The YADS overlay and wiring guide for a nice!nano are still here (`boards/shields/term_screen/boards/`, `docs/nice_nano_wire_guide.md`), but this fork only builds and checks the XIAO.
 

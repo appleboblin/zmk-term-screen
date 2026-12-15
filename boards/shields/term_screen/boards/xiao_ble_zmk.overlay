@@ -49,15 +49,15 @@ disp_spi: &spi3 {
    pinctrl-0 = <&spi3_default>;
 	pinctrl-1 = <&spi3_sleep>;
 	pinctrl-names = "default", "sleep";
-   cs-gpios = <&xiao_d 9 GPIO_ACTIVE_LOW>;
+   cs-gpios = <&xiao_d 1 GPIO_ACTIVE_LOW>;   // Seeed's 1.69" LCD wiring
 };
 
 / {
    mipi_dbi {
        compatible = "zephyr,mipi-dbi-spi";
        spi-dev = <&spi3>;
-       dc-gpios = <&xiao_d 7 GPIO_ACTIVE_HIGH>;
-       reset-gpios = <&xiao_d 3 GPIO_ACTIVE_LOW>;
+       dc-gpios = <&xiao_d 3 GPIO_ACTIVE_HIGH>;
+       reset-gpios = <&xiao_d 0 GPIO_ACTIVE_LOW>;
        write-only;
        #address-cells = <1>;
        #size-cells = <0>;
