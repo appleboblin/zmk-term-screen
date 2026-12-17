@@ -460,6 +460,18 @@ static void increase_brightness(void)
 {
     LOG_DBG("Current brightness: %d, current modifier: %d", current_brightness, brightness_modifier);
 
+    /*
+     * Off at the minimum (DSCR_DN one press below it, or DSCR_TOG there): the
+     * first press turns it back on at the minimum, so going up retraces going
+     * down: off → 1 → 10 → 20 …
+     */
+    if (!screen_on && !should_screen_turn_on(current_brightness, brightness_modifier))
+    {
+        LOG_INF("Screen off at the minimum, turning it on there");
+        screen_set_on(true);
+        return;
+    }
+
     int8_t safe_increase = calculate_safe_modifier_change(current_brightness, brightness_modifier,
                                                            snapped_step_change(current_brightness + brightness_modifier, true));
 
