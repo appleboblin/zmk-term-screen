@@ -83,7 +83,7 @@ static const struct step script[] = {
     {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 10 */
     {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: 1 */
     {-1, 12, 91, true, 0, 1, 2},                  /* DSCR_DN: off */
-    {-1, 12, 91, true, 0, 1, 3},                  /* DSCR_UP: on at 11 */
+    {-1, 12, 91, true, 0, 1, 3},                  /* DSCR_UP: on at 10 */
     {-1, 12, 91, true, 0, 0, 1},                  /* DSCR_TOG: off */
     {-1, 12, 91, true, 0, 0, 0},                  /* typing while off must stay off */
     {-1, 12, 91, true, 0, 0, 1},                  /* DSCR_TOG: on */

@@ -130,6 +130,21 @@ static int8_t calculate_safe_modifier_change(uint8_t base_brightness, int8_t cur
     return 0; // No safe change possible
 }
 
+/*
+ * The change one brightness key makes: to the next multiple of the step up or
+ * down (10, 20, … for a step of 10), so the levels stay on round numbers.
+ * calculate_safe_modifier_change() then stops it at the minimum or maximum.
+ * Adding the step instead went 10 → 1 (the minimum) → 11 → 21 … after going
+ * all the way down.
+ */
+static int8_t snapped_step_change(int16_t effective, bool up)
+{
+    const int16_t step = CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP;
+    int16_t target = up ? (effective / step + 1) * step : ((effective - 1) / step) * step;
+
+    return (int8_t)(target - effective);
+}
+
 static struct brightness_result calculate_brightness_with_bounds(uint8_t base_brightness, int8_t modifier, bool enforce_ambient_constraints)
 {
     struct brightness_result result = {0};
@@ -445,7 +460,8 @@ static void increase_brightness(void)
 {
     LOG_DBG("Current brightness: %d, current modifier: %d", current_brightness, brightness_modifier);
 
-    int8_t safe_increase = calculate_safe_modifier_change(current_brightness, brightness_modifier, CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP);
+    int8_t safe_increase = calculate_safe_modifier_change(current_brightness, brightness_modifier,
+                                                           snapped_step_change(current_brightness + brightness_modifier, true));
 
     if (safe_increase > 0)
     {
@@ -487,7 +503,8 @@ static void decrease_brightness(void)
         return;
     }
 
-    int8_t safe_decrease = calculate_safe_modifier_change(current_brightness, brightness_modifier, -CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP);
+    int8_t safe_decrease = calculate_safe_modifier_change(current_brightness, brightness_modifier,
+                                                           snapped_step_change(current_brightness + brightness_modifier, false));
 
     if (safe_decrease < 0)
     {                                         // safe_decrease will be negative for decreases
