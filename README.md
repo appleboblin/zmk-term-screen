@@ -146,7 +146,7 @@ A screen turned off with `DSCR_TOG`, or dimmed below the minimum with `DSCR_DN`,
 | `CONFIG_DONGLE_SCREEN_MAX_BRIGHTNESS` | `80` | Brightness limits and start value, in % |
 | `CONFIG_DONGLE_SCREEN_MIN_BRIGHTNESS` | `1` | |
 | `CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS` | max | |
-| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP` | `10` | Step for `&dscr DSCR_DN` / `DSCR_UP` |
+| `CONFIG_DONGLE_SCREEN_BRIGHTNESS_STEP` | `10` | Step for `&dscr DSCR_DN` / `DSCR_UP`: each press goes to the next multiple of it (10, 20, …), or to the min or max. Down from the min turns the screen off; up from there turns it on at the min |
 | `CONFIG_DONGLE_SCREEN_BRIGHTNESS_KEYBOARD_CONTROL` | `y` | `&dscr` works |
 | `CONFIG_DONGLE_SCREEN_FLIPPED` | `n` | Flip the picture, for a screen mounted the other way up |
 

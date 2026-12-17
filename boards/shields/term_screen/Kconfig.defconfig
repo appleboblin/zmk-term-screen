@@ -144,7 +144,8 @@ config DONGLE_SCREEN_BRIGHTNESS_STEP
     default 10
     range 1 99
     help
-      How much brightness steps (range MIN_BRIGHTNESS to MAX_BRIGHTNESS) should be applied per keystroke
+      How much brightness steps (range MIN_BRIGHTNESS to MAX_BRIGHTNESS) should be applied per keystroke.
+      Each press goes to the next multiple of the step up or down, or stops at the minimum or maximum.
 
 config DONGLE_SCREEN_AMBIENT_LIGHT
     bool "Enable automatic brightness via ambient light sensor"
